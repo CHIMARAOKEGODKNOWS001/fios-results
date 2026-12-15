@@ -18,19 +18,17 @@ var FIOS_BRAND_LOGO_W = 256, FIOS_BRAND_LOGO_H = 256;
 <style>
 :root{
   --navy:#071d49; --blue:#0757e8; --cyan:#28abe3; --gold:#c9a227;
-  --bg:#eef2f8; --panel:#ffffff; --ink:#12233f; --muted:#5a6b84;
+  --bg:#eef2f8; --panel:#ffffff; --ink:#12233f; --muted:#3f4f68;
   --line:#d7e0ee; --input:#fff8d6; --input-line:#e3cf7a;
   --auto:#e8f1fe; --danger:#c81e1e; --danger-bg:#fde8e8;
   --warn-bg:#fff3cd; --warn-ink:#7a5b00; --ok:#137333;
   --radius:14px;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#0a1428; --panel:#12203c; --ink:#eaf1fc; --muted:#a7b8d4;
+html[data-theme="dark"]{
+    --bg:#0a1428; --panel:#12203c; --ink:#eaf1fc; --muted:#bcc7db;
     --line:#27406b; --input:#2a2a14; --input-line:#6b6224;
     --auto:#16305e; --danger:#ff8a8a; --danger-bg:#4a1616;
     --warn-bg:#3d3205; --warn-ink:#ffd95e; --ok:#7ddba3;
-  }
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -113,7 +111,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .score-input.over{border-color:var(--danger);background:var(--danger-bg);color:var(--danger)}
 .auto-cell{background:var(--auto);font-weight:800;min-width:56px}
 .grade-cell{font-weight:800;color:var(--blue)}
-@media (prefers-color-scheme: dark){.grade-cell{color:var(--cyan)}}
+html[data-theme="dark"] .grade-cell{color:var(--cyan)}
 /* Broadsheet matrix: the S/N and student-name columns stay pinned while
    the subject columns scroll sideways inside the table container. */
 .broadsheet-table{width:max-content;min-width:100%;font-size:.93rem}
@@ -140,7 +138,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .broadsheet-table tfoot .bs-sn,.broadsheet-table tfoot .bs-name{background:color-mix(in srgb,var(--panel) 82%,var(--blue) 18%)}
 .broadsheet-table tfoot tr.bs-summary-start th,.broadsheet-table tfoot tr.bs-summary-start td{border-top:3px solid var(--rc-accent,var(--blue))}
 .broadsheet-table tfoot .bs-summary-label{text-align:right;color:var(--navy)}
-@media (prefers-color-scheme: dark){.broadsheet-table tfoot .bs-summary-label{color:#fff}}
+html[data-theme="dark"] .broadsheet-table tfoot .bs-summary-label{color:#fff}
 .broadsheet-formula{margin:10px 2px 0}
 /* Broadsheet inside the A4 preview: keep its own compact table style
    instead of inheriting the report-card subject-table styling. */
@@ -164,7 +162,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .stat{flex:1 1 140px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
 .stat .label{font-size:.8rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .stat .value{font-size:1.5rem;font-weight:800;color:var(--navy)}
-@media (prefers-color-scheme: dark){.stat .value{color:#fff}}
+html[data-theme="dark"] .stat .value{color:#fff}
 .stat .note{font-size:.85rem;color:var(--muted)}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
@@ -184,7 +182,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .toast .toast-msg{flex:1 1 auto}
 .toast button{pointer-events:auto;border:1.5px solid rgba(255,255,255,.65);background:transparent;color:#fff;border-radius:999px;padding:5px 16px;font-weight:800;min-height:36px;flex:none}
 .toast button.undo-btn{background:var(--gold);border-color:var(--gold);color:#231a00}
-.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled{opacity:.65;cursor:not-allowed}
 .row-actions{display:flex;flex-direction:column;gap:6px;align-items:center}
 .clear-btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:4px 12px;min-height:36px;font-size:.84rem;font-weight:700;color:var(--danger)}
 /* ---------- Scores: subjects stacked VERTICALLY, one block per subject ----------
@@ -215,12 +213,12 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .student-actions{flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .student-actions .clear-btn{min-height:40px}
 .student-actions .toggle-btn{border:1.5px solid var(--blue);background:var(--panel);color:var(--blue);border-radius:9px;padding:6px 12px;min-height:40px;font-weight:800;font-size:.86rem;white-space:nowrap}
-@media (prefers-color-scheme:dark){.student-actions .toggle-btn{color:var(--cyan);border-color:var(--cyan)}}
+html[data-theme="dark"] .student-actions .toggle-btn{color:var(--cyan);border-color:var(--cyan)}
 .summary-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
 .summary-chip{background:var(--auto);border:1px solid var(--line);border-radius:10px;padding:7px 8px;text-align:center;min-width:0}
 .summary-chip .k{display:block;font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .summary-chip .v{display:block;font-size:1.22rem;font-weight:800;color:var(--navy);line-height:1.25}
-@media (prefers-color-scheme:dark){.summary-chip .v{color:#fff}}
+html[data-theme="dark"] .summary-chip .v{color:#fff}
 .progress-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .progress-text{font-weight:800;font-size:.92rem}
 .progress-track{flex:1 1 140px;height:10px;border-radius:999px;background:var(--line);overflow:hidden}
@@ -248,7 +246,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .score-field .score-input{width:100%;font-size:1.35rem;padding:11px 6px;border-radius:11px;min-height:56px}
 .subject-result{text-align:center;min-width:86px}
 .subject-result .total-value{display:grid;place-items:center;background:var(--auto);border:1.5px solid var(--line);border-radius:11px;min-height:56px;font-size:1.35rem;font-weight:800;color:var(--navy);padding:6px}
-@media (prefers-color-scheme:dark){.subject-result .total-value{color:#fff}}
+html[data-theme="dark"] .subject-result .total-value{color:#fff}
 .subject-result .grade-slot{display:grid;place-items:center;min-height:56px}
 .subject-result .grade-pill{font-size:1.15rem;min-width:52px;padding:7px 14px;border-radius:999px}
 .subject-warning{margin:0 16px 16px;background:var(--danger-bg);color:var(--danger);border:1.5px solid var(--danger);border-radius:10px;padding:9px 13px;font-weight:800}
@@ -281,7 +279,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .danger-row .danger-text>b{display:block}
 .danger-row .danger-text span{color:var(--muted);font-size:.9rem}
 .btn.danger-solid{background:var(--danger);border-color:var(--danger);color:#fff}
-@media (prefers-color-scheme: dark){.btn.danger-solid{color:#2a0505}}
+html[data-theme="dark"] .btn.danger-solid{color:#2a0505}
 
 /* Confirmation dialog */
 #confirmOverlay{display:none}
@@ -298,7 +296,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .confirm-card .type-wrap input{width:100%;border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 12px}
 .confirm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .confirm-actions .btn{flex:1 1 auto}
-.confirm-actions .btn:disabled{opacity:.45;cursor:not-allowed}
+.confirm-actions .btn:disabled{opacity:.65;cursor:not-allowed}
 .confirm-backup{margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .confirm-backup .hint{flex:1 1 200px}
 
@@ -309,7 +307,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .saved-item .meta{color:var(--muted);font-size:.88rem;margin-bottom:10px}
 .saved-item .figures{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .saved-item .figures div b{display:block;font-size:1.15rem;color:var(--navy)}
-@media (prefers-color-scheme: dark){.saved-item .figures div b{color:#fff}}
+html[data-theme="dark"] .saved-item .figures div b{color:#fff}
 .saved-item .figures span{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .saved-item .actions{display:flex;gap:8px;flex-wrap:wrap}
 .saved-item .actions .btn{padding:7px 12px;min-height:38px;font-size:.9rem}
@@ -319,7 +317,7 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
    boxed grids, and a density scale so a card with many subjects tightens
    gracefully and still fits one A4 page (see print rules below). */
 .paper-backdrop{background:#d9e1ee;border-radius:18px;padding:34px 18px 38px}
-@media (prefers-color-scheme: dark){.paper-backdrop{background:#0d1b36}}
+html[data-theme="dark"] .paper-backdrop{background:#0d1b36}
 .report-card{--rc-section:28px;--rc-row:15px;--rc-info:11px;--rc-panel-row:9px;--rc-remark-h:66px;
   /* School report-card colour theme (defaults = FIOS Navy). The chosen
      theme is written onto the card as inline variables by
@@ -329,8 +327,8 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
   --rc-primary:#071d49;--rc-header:#0a2a5e;--rc-accent:#c9a227;--rc-accent2:#28abe3;
   --rc-soft:#eef4fd;--rc-softer:#f6f9fe;--rc-zebra:#f8fbff;--rc-line:#dbe6f4;
   --rc-hair:#edf2f9;--rc-row-line:#e6edf7;--rc-info-line:#e2eaf6;
-  --rc-muted:#52637a;--rc-faint:#5f708c;--rc-ink:#16263f;
-  --rc-stamp:#66799a;--rc-stamp-border:#a9bcdc;
+  --rc-muted:#3f5069;--rc-faint:#44597a;--rc-ink:#16263f;
+  --rc-stamp:#4c5f7d;--rc-stamp-border:#a9bcdc;
   background:#fff;color:var(--rc-ink);border:1px solid var(--rc-line);border-radius:6px;max-width:860px;
   margin:0 auto;padding:42px 46px 34px;position:relative;
   box-shadow:0 18px 45px rgba(15,23,42,.16),0 2px 8px rgba(15,23,42,.08);
@@ -354,8 +352,8 @@ tbody tr:nth-child(even) td.namecell{background:color-mix(in srgb,var(--panel) 8
 .rc-badge.default-brand{padding:7px}
 .rc-badge-button.default-brand{padding:7px}
 .logo-preview.default-brand img{padding:7px}
-.school-switcher{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:7px 12px;font-weight:700;min-height:38px;max-width:230px}
-.school-switcher option{color:#12233f}
+.school-switcher{background:var(--panel);border:1.5px solid var(--input-line);color:var(--ink);border-radius:999px;padding:7px 12px;font-weight:700;min-height:38px;max-width:230px}
+.school-switcher option{color:var(--ink);background:var(--panel)}
 .logo-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .logo-preview{width:92px;height:92px;border-radius:50%;border:3px solid var(--gold);background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
 .logo-preview img{width:100%;height:100%;object-fit:contain;background:#fff}
@@ -394,7 +392,7 @@ body.logo-panel-open{overflow:hidden}
 .logo-status{margin:14px 0 0;font-weight:700;border-radius:10px;padding:10px 14px;background:var(--auto);color:var(--ink)}
 .logo-status.ok{background:#e6f4ea;color:#137333}
 .logo-status.error{background:var(--danger-bg);color:var(--danger)}
-@media (prefers-color-scheme: dark){.logo-status.ok{background:#12351f;color:#7ddba3}}
+html[data-theme="dark"] .logo-status.ok{background:#12351f;color:#7ddba3}
 .rc-badge-wrap{flex:none;width:92px;text-align:center}
 .rc-badge-wrap .rc-badge{margin:0 auto}
 .rc-badge-tap{cursor:pointer}
@@ -423,7 +421,7 @@ body.logo-panel-open{overflow:hidden}
 .rc-meta input[type="text"],.rc-meta select{border:none;border-bottom:1.5px dashed #e3cf7a;
   background:#fff8d6;border-radius:4px 4px 0 0;padding:4px 8px;font-weight:700;
   color:var(--rc-primary);min-height:36px;min-width:150px}
-.rc-info input::placeholder{color:#8a97ad;font-weight:500}
+.rc-info input::placeholder{color:#52637a;font-weight:500}
 .report-card table{width:100%;border-collapse:collapse}
 .rc-subjects{table-layout:fixed;margin-top:calc(var(--rc-section) - 4px)}
 .rc-subjects th:nth-child(1){width:47%}.rc-subjects th:nth-child(2){width:20%}
@@ -492,7 +490,7 @@ body.logo-panel-open{overflow:hidden}
 .stamp{border:1.5px dashed var(--rc-stamp-border);border-radius:10px;color:var(--rc-stamp);font-weight:700;
   letter-spacing:.1em;text-transform:uppercase;font-size:.76rem;text-align:center;padding:20px 6px}
 .rc-brand{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;
-  color:#66799a;font-size:.8rem;margin-top:24px;padding-top:14px;
+  color:#44597a;font-size:.8rem;margin-top:24px;padding-top:14px;
   border-top:1px solid var(--rc-hair);letter-spacing:.04em}
 .rc-brand img{width:22px;height:22px;object-fit:contain;border-radius:6px;
   border:1px solid #d7e0ee;background:#fff;flex:none}
@@ -560,7 +558,7 @@ body.logo-panel-open{overflow:hidden}
 /* Preview overlay */
 #previewOverlay{display:none}
 body.preview-open #previewOverlay{display:block;position:fixed;inset:0;z-index:70;overflow-y:auto;overflow-x:hidden;background:#cdd8ea;padding:0 16px calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-@media (prefers-color-scheme: dark){body.preview-open #previewOverlay{background:#0a1428}}
+html[data-theme="dark"] body.preview-open #previewOverlay{background:#0a1428}
 /* Preview toolbar: title + actions on the main row (wrapping neatly
    when they do not fit), guidance on its own full-width line below,
    so neither text ever sits clipped against the edge. Generous
@@ -779,17 +777,17 @@ body.locked #accessGate{display:flex;align-items:center;justify-content:center;
   border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:5px}
 .gate-logo img{width:100%;height:100%;object-fit:contain;display:block}
 .gate-card h1{margin:0;font-size:1.65rem;line-height:1.15;color:var(--navy)}
-@media (prefers-color-scheme:dark){.gate-card h1{color:#fff}}
+html[data-theme="dark"] .gate-card h1{color:#fff}
 .gate-card .gate-sub{margin:8px 0 22px;color:var(--muted);font-size:1rem}
 .gate-card label{display:block;text-align:left;font-weight:800;font-size:.9rem;margin-bottom:7px}
 #accessCodeInput{width:100%;border:2px solid var(--line);background:var(--panel);border-radius:12px;
   padding:15px 14px;font-size:1.3rem;font-weight:800;letter-spacing:.14em;text-align:center;
   text-transform:uppercase;min-height:62px}
 #accessCodeInput:focus{border-color:var(--blue);outline:3px solid var(--cyan);outline-offset:1px}
-#accessCodeInput:disabled{opacity:.55}
+#accessCodeInput:disabled{opacity:.7}
 #accessUnlockBtn{width:100%;margin-top:14px;background:var(--blue);border:1.5px solid var(--blue);
   color:#fff;border-radius:12px;padding:15px 18px;font-size:1.12rem;font-weight:800;min-height:58px}
-#accessUnlockBtn:disabled{opacity:.55;cursor:not-allowed}
+#accessUnlockBtn:disabled{opacity:.7;cursor:not-allowed}
 .gate-error{display:none;margin:14px 0 0;background:var(--danger-bg);color:var(--danger);
   border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:800}
 .gate-error.show{display:block}
@@ -813,8 +811,8 @@ try{var t=localStorage.getItem('fios-results-theme');document.documentElement.se
 /* ===== Clean theme (15 Dec 2026, matching FIOS Fees): white light,
    black dark toggle, plain language, big buttons. Report-card sheet
    colours use their own --rc-* variables and are not changed here. */
-html[data-theme="light"]{--bg:#ffffff;--panel:#ffffff;--ink:#101828;--muted:#5b6b82;--line:#e2e8f2;--input:#ffffff;--input-line:#c3d2e8;--auto:#eef4fe;--danger:#c81e1e;--danger-bg:#fdecec;--warn-bg:#fff7e0;--warn-ink:#7a5b00;--ok:#137333;--radius:16px}
-html[data-theme="dark"]{--bg:#000000;--panel:#101216;--ink:#f4f6fa;--muted:#a3aec2;--line:#262b36;--input:#000000;--input-line:#39435a;--auto:#0b2148;--danger:#ff8a8a;--danger-bg:#3d1111;--warn-bg:#332a05;--warn-ink:#ffd95e;--ok:#7ddba3;--radius:16px}
+html[data-theme="light"]{--bg:#ffffff;--panel:#ffffff;--ink:#101828;--muted:#3f4f68;--line:#e2e8f2;--input:#ffffff;--input-line:#c3d2e8;--auto:#eef4fe;--danger:#c81e1e;--danger-bg:#fdecec;--warn-bg:#fff7e0;--warn-ink:#7a5b00;--ok:#137333;--radius:16px}
+html[data-theme="dark"]{--bg:#000000;--panel:#101216;--ink:#f4f6fa;--muted:#bcc7db;--line:#262b36;--input:#000000;--input-line:#39435a;--auto:#0b2148;--danger:#ff8a8a;--danger-bg:#3d1111;--warn-bg:#332a05;--warn-ink:#ffd95e;--ok:#7ddba3;--radius:16px}
 body{background:var(--bg)}
 button,input,select,textarea{min-height:48px}
 .btn,.tab{min-height:48px;border-radius:12px}
@@ -837,6 +835,9 @@ button,input,select,textarea{min-height:48px}
 .app-footer{text-align:center;color:var(--muted);font-size:.88rem;padding:8px 16px 26px}
 .app-footer img{width:22px;height:22px;vertical-align:-6px;border-radius:5px;margin-right:6px}
 body.locked .install-banner,body.locked .app-footer{display:none !important}
+html[data-theme="dark"] .btn.armed{color:#2a0505}
+html[data-theme="dark"] .subject-status.done{color:#0c2b18}
+html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
 @media print{.install-banner,.app-footer,.theme-toggle{display:none !important}}
 </style>
 </head>
@@ -1230,7 +1231,7 @@ document.addEventListener("DOMContentLoaded",function(){
 .sub-optional{color:var(--muted);font-weight:600}
 .sub-total{font-size:1.15rem;font-weight:900;margin:4px 0 12px}
 .sub-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);color:#fff;border-radius:12px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:58px}
-.sub-primary:disabled{opacity:.55}
+.sub-primary:disabled{opacity:.7}
 .sub-note{color:var(--muted);font-size:.92rem;line-height:1.45}
 .sub-result{border:1.5px solid var(--ok);background:var(--auto);border-radius:14px;padding:16px;margin-top:14px;line-height:1.5}
 .sub-code{font-size:1.5rem;font-weight:900;letter-spacing:.08em;text-align:center;margin:10px 0;word-break:break-all}
@@ -1408,9 +1409,9 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         <p>Report Card Calculator — type each student&rsquo;s name and scores; totals, grades, averages and positions calculate themselves.</p>
       </div>
       <div class="top-chips">
-        <label class="hint" for="schoolSwitcher" style="color:#cfe2ff;font-weight:700">School</label>
+        <label class="hint" for="schoolSwitcher" style="color:var(--ink);font-weight:700">School</label>
         <select class="school-switcher" id="schoolSwitcher" aria-label="Switch school"></select>
-        <label class="hint" for="classSwitcherHeader" style="color:#cfe2ff;font-weight:700">Class</label>
+        <label class="hint" for="classSwitcherHeader" style="color:var(--ink);font-weight:700">Class</label>
         <select class="school-switcher" id="classSwitcherHeader" aria-label="Switch class"></select>
         <span class="school-chip" id="schoolChip"></span>
         <span class="saved-chip" id="savedChip">Autosave on</span>
@@ -1714,7 +1715,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     </div>
   </div>
   <div id="previewBody"></div>
-  <p class="hint" id="previewHint" style="text-align:center;color:#44597a">This is the exact A4 sheet that will download and print — one student per page.</p>
+  <p class="hint" id="previewHint" style="text-align:center;color:var(--muted)">This is the exact A4 sheet that will download and print — one student per page.</p>
 </div>
 
 <div id="logoOverlay" role="dialog" aria-modal="true" aria-label="School logo">
@@ -1776,7 +1777,7 @@ var CONDUCT_FIELDS = [
   {key:"participation", label:"Class Participation"},
   {key:"handwriting", label:"Handwriting"}
 ];
-var GRADE_COLORS = {A:"#137333",B:"#0757e8",C:"#0e7c86",D:"#b7791f",E:"#d95d00",F:"#c81e1e"};
+var GRADE_COLORS = {A:"#137333",B:"#0757e8",C:"#0e7c86",D:"#96650f",E:"#b34a00",F:"#c81e1e"};
 
 /* ================= Report-card colour themes =================
    Each school picks its own result-sheet colour. A theme is a dark
@@ -1873,8 +1874,8 @@ function themePalette(themeId,customColor){
   base.hair=mixHex(base.primary,"#ffffff",0.93);
   base.rowLine=mixHex(base.primary,"#ffffff",0.89);
   base.infoLine=mixHex(base.primary,"#ffffff",0.87);
-  base.muted="#52637a"; base.faint="#5f708c"; base.ink="#16263f";
-  base.stamp=mixHex(base.primary,"#ffffff",0.42);
+  base.muted="#3f5069"; base.faint="#44597a"; base.ink="#16263f";
+  base.stamp=mixHex(base.primary,"#ffffff",0.28);
   base.stampBorder=mixHex(base.primary,"#ffffff",0.62);
   base.adjustedFrom=adjustedFrom;
   base.customColor=id==="custom"?normalizeCardColor(customColor):"";
@@ -3354,7 +3355,7 @@ function renderReport(){
   var all=computeAll();
   var r=resultFor(cls().selectedStudentId);
   if(!r){
-    $("cardPreview").innerHTML='<p class="hint" style="text-align:center;color:#44597a">No students in '+esc(className())+' yet — go to Scores, tap “+ Add student” and type the student&rsquo;s name.</p>';
+    $("cardPreview").innerHTML='<p class="hint" style="text-align:center;color:var(--muted)">No students in '+esc(className())+' yet — go to Scores, tap “+ Add student” and type the student&rsquo;s name.</p>';
     return;
   }
   cls().selectedStudentId=r.student.id;
