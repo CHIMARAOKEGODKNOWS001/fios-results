@@ -1,7 +1,7 @@
 /* FIOS Results service worker: caches the app shell only.
    Downloads, print, PDF/Word generation and saved data are untouched:
    non-GET and blob/download requests are never intercepted. */
-var CACHE = 'fios-results-shell-v4';
+var CACHE = 'fios-results-shell-v5';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

@@ -830,7 +830,12 @@ button,input,select,textarea{min-height:48px}
 .access-detail{color:var(--ink) !important;font-weight:700;font-size:1rem !important}
 #accessGate{background:var(--bg) !important}
 .gate-card{border:1px solid var(--line);border-top:5px solid var(--blue);box-shadow:0 10px 34px rgba(16,24,40,.12)}
-.theme-toggle{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px}
+.top-chips{align-items:center}
+.theme-toggle{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px;white-space:nowrap;width:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+@media (max-width:640px){
+  .top-chips .access-pill,.top-chips .saved-chip{grid-column:1/-1;justify-self:start;white-space:nowrap}
+  .top-chips .theme-toggle{grid-column:1/-1;justify-self:start}
+}
 .install-banner{display:none;gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--blue);border-radius:16px;padding:12px 14px;margin-bottom:14px}
 .install-banner.show{display:flex}
 .install-banner img{width:44px;height:44px;border-radius:10px;flex:none}
