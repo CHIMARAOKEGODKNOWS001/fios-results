@@ -823,6 +823,11 @@ button,input,select,textarea{min-height:48px}
 .school-chip{background:var(--auto);border:1px solid var(--line);color:var(--ink)}
 .saved-chip{background:var(--auto);border:1px solid var(--line);color:var(--ok)}
 .saved-chip.unavailable{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+.access-pill{border:1.5px solid var(--ok);background:var(--auto);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:.9rem;font-weight:900;white-space:nowrap}
+.access-pill.access-trial{border-color:var(--blue);color:var(--blue)}
+.access-pill.access-locked{border-color:var(--danger);color:var(--danger)}
+.access-big{font-size:1.6rem;font-weight:900;color:var(--ink);margin:0 0 4px}
+.access-detail{color:var(--ink) !important;font-weight:700;font-size:1rem !important}
 #accessGate{background:var(--bg) !important}
 .gate-card{border:1px solid var(--line);border-top:5px solid var(--blue);box-shadow:0 10px 34px rgba(16,24,40,.12)}
 .theme-toggle{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px}
@@ -910,35 +915,66 @@ function showError(msg){
   errorBox.textContent=msg||"";
   errorBox.classList.toggle("show",!!msg);
 }
+function accessKind(entry){
+  if(!entry) return "locked";
+  if(entry.kind) return entry.kind;
+  var label=String(entry.label||"");
+  if(entry.isTrial||/trial/i.test(label)) return "trial";
+  if(entry.isPilot||/^Pilot School/i.test(label)) return "pilot";
+  if(/^Master$/i.test(label)) return "master";
+  if(/^Experiment$/i.test(label)) return "experiment";
+  return "active";
+}
+function accessStatusWord(entry){
+  var kind=accessKind(entry);
+  if(kind==="trial") return "Trial";
+  if(kind==="pilot") return "Pilot — Active";
+  if(kind==="master") return "Master access";
+  if(kind==="experiment") return "Experiment — Active";
+  if(kind==="locked") return "Locked";
+  return "Active";
+}
 function setAccessStatus(){
-  var el=document.getElementById("accessStatusText");
-  if(!el) return;
   var entry=window.__fiosAccessEntry;
-  if(!entry){el.textContent="Access: locked";return;}
   var daysLeft=null;
-  if(entry.expiry){
+  if(entry&&entry.expiry){
     daysLeft=Math.round((new Date(entry.expiry+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000);
   }
-  el.textContent="Access: "+entry.label+
+  var word=accessStatusWord(entry);
+  var detail=!entry?"Access: locked":
+    "Status: "+word+
     (entry.schoolName?" · "+entry.schoolName:"")+
-    (entry.expiry?" · expires "+fmtDate(entry.expiry)+
+    (entry.label&&accessKind(entry)!=="trial"&&accessKind(entry)!=="active"?" · "+entry.label:"")+
+    (entry.expiry?" · access until "+fmtDate(entry.expiry)+
       (daysLeft!==null?" ("+daysLeft+" day"+(daysLeft===1?"":"s")+" left)":"")
       :" · no expiry")+
-    (entry.expiry&&daysLeft!==null&&daysLeft<=14?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost.":"");
+    (entry.expiry&&daysLeft!==null&&daysLeft<=14&&daysLeft>=0?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost.":"");
+  var el=document.getElementById("accessStatusText");
+  if(el) el.textContent=detail;
+  var pill=document.getElementById("accessPill");
+  if(pill){
+    pill.textContent=!entry?"Locked":word+(daysLeft!==null?" · "+daysLeft+"d left":"");
+    pill.className="access-pill access-"+accessKind(entry);
+    pill.title=detail;
+  }
+  var big=document.getElementById("accessStatusBig");
+  if(big) big.textContent=word;
 }
 function unlock(entry,remember){
+  var wasUnlocked=!!window.__fiosAccessUnlocked;
   window.__fiosAccessEntry=entry;
   window.__fiosAccessUnlocked=true;
   if(remember){
     try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(
       {label:entry.label,expiry:entry.expiry,hash:entry.hash,
-       server:!!entry.server,schoolName:entry.schoolName||""})); }catch(err){}
+       server:!!entry.server,schoolName:entry.schoolName||"",
+       kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot})); }catch(err){}
   }
   document.body.classList.remove("locked");
   document.body.classList.add("unlocked");
   showError(""); waitBox.textContent="";
   setAccessStatus();
-  if(typeof window.__fiosStartApp==="function") window.__fiosStartApp();
+  if(!wasUnlocked&&typeof window.__fiosStartApp==="function") window.__fiosStartApp();
 }
 window.__fiosLockApp=function(){
   /* Flush any pending autosave first so locking never loses an edit. */
@@ -966,7 +1002,12 @@ try{
     var entry=stored&&stored.hash?findByHash(String(stored.hash)):null;
     if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
       entry={label:String(stored.label),expiry:stored.expiry||null,
-        hash:String(stored.hash),server:true,schoolName:stored.schoolName||""};
+        hash:String(stored.hash),server:true,schoolName:stored.schoolName||"",
+        kind:stored.kind||null,isTrial:!!stored.isTrial,isPilot:!!stored.isPilot};
+    }
+    if(entry&&!entry.server&&stored.kind==="active"&&stored.expiry){
+      entry={label:entry.label,expiry:stored.expiry,hash:entry.hash,server:true,
+        schoolName:stored.schoolName||"",kind:"active",isPilot:!!stored.isPilot};
     }
     if(entry&&(entry.server||(entry.label===stored.label&&(entry.expiry||null)===(stored.expiry||null)))){
       if(isExpired(entry)){
@@ -1118,7 +1159,9 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
         button.disabled=false; button.textContent="Unlock";
         unlock({label:data.label||"FIOS Results subscription",
           expiry:data.expiry||null,hash:hash,server:true,
-          schoolName:data.schoolName||""},true);
+          schoolName:data.schoolName||"",
+          isTrial:!!data.isTrial,isPilot:!!data.isPilot,
+          kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true);
       }else if(data&&data.reason==="expired"){
         failures++;
         showError("Your trial/subscription has expired. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.");
@@ -1144,6 +1187,19 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
     showError(WRONG_MSG);
   });
 });
+/* Trial/payment success updates status immediately — no retyping the
+   code. Only non-secret metadata is stored (hash, never plaintext). */
+window.__fiosRememberAccess=function(info){
+  if(!info||!info.code) return Promise.resolve(false);
+  var normalized=String(info.code).toUpperCase().replace(/[\s-]/g,"");
+  return sha256Hex(normalized).then(function(hash){
+    unlock({label:info.label||(info.kind==="trial"?"90-day trial":"FIOS Results subscription"),
+      expiry:info.expiry||null,hash:hash,server:true,
+      schoolName:info.schoolName||"",kind:info.kind||"active",
+      isTrial:info.kind==="trial",isPilot:!!info.isPilot},true);
+    return true;
+  }).catch(function(){return false;});
+};
 document.addEventListener("DOMContentLoaded",function(){
   setAccessStatus();
   var lockBtn=document.getElementById("lockAppBtn");
@@ -1281,7 +1337,7 @@ function apiPost(path,body){
 function useCode(code){
   closeSub();
   var input=document.getElementById("accessCodeInput");
-  if(window.__fiosAccessUnlocked){return;}
+  if(window.__fiosAccessUnlocked){return;} /* status already updated on success */
   input.value=code;
   document.getElementById("accessForm").dispatchEvent(new Event("submit",{cancelable:true}));
 }
@@ -1301,7 +1357,8 @@ document.getElementById("trialForm").addEventListener("submit",function(e){
     schoolName:document.getElementById("trialSchool").value.trim(),
     email:document.getElementById("trialEmail").value.trim()
   }).then(function(data){
-    codeResult("Your free 90-day trial has started 🎉",data.accessCode,data.expiresOn,
+    if(window.__fiosRememberAccess)window.__fiosRememberAccess({code:data.accessCode,kind:"trial",expiry:data.expiresOn,schoolName:data.schoolName||document.getElementById("trialSchool").value.trim()});
+    codeResult("Your free 90-day trial has started 🎉 — Status: Trial",data.accessCode,data.expiresOn,
       "Save this code safely — it is your school's key to FIOS Results. When the trial ends, tap <b>Pay subscription</b> and enter this same code to continue without losing your work.");
   }).catch(function(err){showError(err.message);})
   .finally(function(){btn.disabled=false;btn.textContent="Start my free 90-day trial";});
@@ -1338,12 +1395,14 @@ function pollPayment(reference,attempt,existingCode){
     .then(function(r){return r.json();})
     .then(function(data){
       if(data.status==="success"){
+        var paidCode=data.accessCode||existingCode||null;
+        if(paidCode&&window.__fiosRememberAccess)window.__fiosRememberAccess({code:paidCode,kind:"active",expiry:data.periodEnd,schoolName:document.getElementById("paySchool").value.trim()});
         if(data.accessCode){
-          codeResult("Payment confirmed — subscription active 🎉",data.accessCode,data.periodEnd,
-            "Save this code safely — it is your school's key to FIOS Results.");
+          codeResult("Payment confirmed — Status: Active 🎉",data.accessCode,data.periodEnd,
+            "Save this code safely — it is your school's key to FIOS Results. Your status now shows <b>Active</b> in the header and Settings → Access.");
         }else{
-          codeResult("Payment confirmed — subscription extended 🎉",existingCode||null,data.periodEnd,
-            "Your existing code now runs to the date above. No trial or pilot days were lost.");
+          codeResult("Payment confirmed — Status: Active 🎉",existingCode||null,data.periodEnd,
+            "Your existing code now runs to the date above. No trial or pilot days were lost. Your status now shows <b>Active</b> in the header and Settings → Access.");
         }
         return;
       }
@@ -1414,6 +1473,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         <label class="hint" for="classSwitcherHeader" style="color:var(--ink);font-weight:700">Class</label>
         <select class="school-switcher" id="classSwitcherHeader" aria-label="Switch class"></select>
         <span class="school-chip" id="schoolChip"></span>
+        <span class="access-pill" id="accessPill">Locked</span>
         <span class="saved-chip" id="savedChip">Autosave on</span>
       </div>
     </div>
@@ -1657,7 +1717,8 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel">
       <h2>Access</h2>
-      <p class="sub" id="accessStatusText">Access: locked</p>
+      <p class="access-big" id="accessStatusBig">Locked</p>
+      <p class="sub access-detail" id="accessStatusText">Access: locked</p>
       <div class="toolbar" style="margin:0">
         <button class="btn primary" id="subscribeBtn" type="button">Pay subscription / Renew</button>
         <button class="btn" id="lockAppBtn" type="button">Lock app</button>
