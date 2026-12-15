@@ -825,6 +825,15 @@ button,input,select,textarea{min-height:48px}
 .saved-chip.unavailable{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
 .access-pill{border:1.5px solid var(--ok);background:var(--auto);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:.9rem;font-weight:900;white-space:nowrap}
 .access-pill.access-trial{border-color:var(--blue);color:var(--blue)}
+.access-pill.access-grace{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
+/* Status colours (Chimara): green healthy, amber approaching, red
+   <=14 days / grace. Words always remain — never colour alone. */
+.access-pill.status-green{border-color:var(--ok);color:var(--ok)}
+.access-pill.status-amber{border-color:var(--warn-ink);color:var(--warn-ink);background:var(--warn-bg)}
+.access-pill.status-red{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
+.access-big.status-green{color:var(--ok)}
+.access-big.status-amber{color:var(--warn-ink)}
+.access-big.status-red{color:var(--danger)}
 .access-pill.access-locked{border-color:var(--danger);color:var(--danger)}
 .access-big{font-size:1.6rem;font-weight:900;color:var(--ink);margin:0 0 4px}
 .access-detail{color:var(--ink) !important;font-weight:700;font-size:1rem !important}
@@ -867,7 +876,7 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
     <button id="accessUnlockBtn" type="submit">Unlock</button>
     <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
     <p class="gate-wait" id="accessWait" aria-live="polite"></p>
-    <p class="gate-invite">New school? Start a <b>free 90-day trial</b>. After the trial: ₦50,000/term flat (up to 300 students) or ₦500/student/term. Pay early and it extends from your trial end — no days lost. Pilot schools: free until 28 Feb 2027.</p>
+    <p class="gate-invite">New school? Start a <b>free 90-day trial</b>. After the trial: ₦50,000/term flat (up to 300 students) or ₦500/student/term. Pay early and it extends from your trial end — no days lost. Pilot schools: free until 28 Feb 2027. Every trial/subscription includes a <b>14-day grace period</b> after expiry to renew.</p>
     <div class="gate-actions">
       <button class="gate-secondary" id="gateTrialBtn" type="button">Start free 90-day trial</button>
       <button class="gate-secondary" id="gatePayBtn" type="button">Pay subscription / Renew</button>
@@ -892,7 +901,7 @@ var ACCESS_CODES=[
 ];
 var UNLOCK_KEY="fios-results-access-v1";
 var WRONG_MSG="That code is not correct. Check it and try again.";
-var EXPIRED_MSG="This access code has expired. Contact FIOS-GRID to renew.";
+var EXPIRED_MSG="This access code has expired and its 14-day grace period has ended. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.";
 window.__fiosAccessUnlocked=false;
 window.__fiosAccessEntry=null;
 var input=document.getElementById("accessCodeInput");
@@ -905,7 +914,16 @@ function todayStr(){
   var d=new Date(),m=d.getMonth()+1,day=d.getDate();
   return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(day<10?"0":"")+day;
 }
-function isExpired(entry){ return !!(entry.expiry&&todayStr()>entry.expiry); }
+var GRACE_DAYS=14;
+function addDaysStr(iso,days){ var d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+days);
+  var m=d.getMonth()+1,day=d.getDate();
+  return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(day<10?"0":"")+day; }
+function graceEndsOn(entry){ return entry&&entry.expiry?addDaysStr(entry.expiry,GRACE_DAYS):null; }
+function inGrace(entry){ return !!(entry&&entry.expiry&&todayStr()>entry.expiry&&todayStr()<=graceEndsOn(entry)); }
+function graceDaysLeft(entry){ if(!inGrace(entry)) return null;
+  return Math.round((new Date(graceEndsOn(entry)+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000)+1; }
+/* Locked only after expiry + 14-day grace (master never expires). */
+function isExpired(entry){ return !!(entry.expiry&&todayStr()>graceEndsOn(entry)); }
 function fmtDate(iso){
   var months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var p=iso.split("-");
@@ -931,6 +949,7 @@ function accessKind(entry){
   return "active";
 }
 function accessStatusWord(entry){
+  if(inGrace(entry)) return "Grace period";
   var kind=accessKind(entry);
   if(kind==="trial") return "Trial";
   if(kind==="pilot") return "Pilot — Active";
@@ -946,24 +965,29 @@ function setAccessStatus(){
     daysLeft=Math.round((new Date(entry.expiry+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000);
   }
   var word=accessStatusWord(entry);
+  var grace=inGrace(entry), gLeft=graceDaysLeft(entry);
+  var colour=!entry?"red":grace?"red":daysLeft===null?"green":
+    daysLeft<=14?"red":daysLeft<=30?"amber":"green";
   var detail=!entry?"Access: locked":
-    "Status: "+word+
+    "Status: "+word+(grace?" · "+gLeft+" day"+(gLeft===1?"":"s")+" left — please subscribe":"")+
     (entry.schoolName?" · "+entry.schoolName:"")+
     (entry.label&&accessKind(entry)!=="trial"&&accessKind(entry)!=="active"?" · "+entry.label:"")+
-    (entry.expiry?" · access until "+fmtDate(entry.expiry)+
-      (daysLeft!==null?" ("+daysLeft+" day"+(daysLeft===1?"":"s")+" left)":"")
+    (entry.expiry?(grace?" · expired "+fmtDate(entry.expiry)+" · grace until "+fmtDate(graceEndsOn(entry))
+      :" · access until "+fmtDate(entry.expiry)+
+      (daysLeft!==null?" ("+daysLeft+" day"+(daysLeft===1?"":"s")+" left)":""))
       :" · no expiry")+
-    (entry.expiry&&daysLeft!==null&&daysLeft<=14&&daysLeft>=0?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost.":"");
+    (grace?" — please subscribe now: paying during grace extends from your original expiry, so no free days are gained and none are lost. After grace ends the app locks until payment."
+      :(entry.expiry&&daysLeft!==null&&daysLeft<=14&&daysLeft>=0?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost. A 14-day grace period follows expiry.":""));
   var el=document.getElementById("accessStatusText");
   if(el) el.textContent=detail;
   var pill=document.getElementById("accessPill");
   if(pill){
-    pill.textContent=!entry?"Locked":word+(daysLeft!==null?" · "+daysLeft+"d left":"");
-    pill.className="access-pill access-"+accessKind(entry);
+    pill.textContent=!entry?"Locked":grace?"Grace period · "+gLeft+"d left — please subscribe":word+(daysLeft!==null?" · "+daysLeft+"d left":"");
+    pill.className="access-pill access-"+(grace?"grace":accessKind(entry))+" status-"+colour;
     pill.title=detail;
   }
   var big=document.getElementById("accessStatusBig");
-  if(big) big.textContent=word;
+  if(big){ big.textContent=word; big.className="access-big status-"+colour; }
 }
 function unlock(entry,remember){
   var wasUnlocked=!!window.__fiosAccessUnlocked;
@@ -1147,10 +1171,9 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
       return null;
     }
     if(entry&&isExpired(entry)){
-      checking=false;failures++;
-      showError(EXPIRED_MSG+" Tap Pay subscription below and enter this same code to renew.");
-      applyDelay();
-      return null;
+      /* Beyond grace locally — still ask the server: this code may have
+         been extended by a payment made on another device. */
+      entry=null;
     }
     /* Not a built-in code: check server-issued trial/paid codes online. */
     return fetch("https://fios-fees-api.rcfunical.workers.dev/api/results/access/verify",{
@@ -1169,7 +1192,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
           kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true);
       }else if(data&&data.reason==="expired"){
         failures++;
-        showError("Your trial/subscription has expired. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.");
+        showError(EXPIRED_MSG);
         applyDelay();
       }else if(data&&data.reason==="suspended"){
         failures++;
@@ -1235,7 +1258,7 @@ document.addEventListener("DOMContentLoaded",function(){
     <p class="sub-rule"><b>Free 90-day trial</b> for new schools. After the trial:
       <b>₦50,000 per term</b> flat (up to 300 students) or <b>₦500 per student per term</b>.
       Pay early and your access extends from your trial end — <b>no days lost</b>.
-      Pilot schools keep free access until <b>28 Feb 2027</b>.</p>
+      Pilot schools keep free access until <b>28 Feb 2027</b>. After any trial/subscription expiry there is a <b>14-day grace period</b> to renew — access continues with a “Grace period” warning, then locks until payment. Paying during grace extends from your original expiry, so no free days are gained.</p>
 
     <div class="sub-tabs" role="tablist">
       <button type="button" id="subTabTrial" class="sub-tab active">Start free trial</button>
