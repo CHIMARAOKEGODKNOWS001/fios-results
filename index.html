@@ -856,7 +856,11 @@ body.locked .install-banner,body.locked .app-footer{display:none !important}
     <button id="accessUnlockBtn" type="submit">Unlock</button>
     <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
     <p class="gate-wait" id="accessWait" aria-live="polite"></p>
-    <p class="gate-invite">Access is by invitation from FIOS-GRID.</p>
+    <p class="gate-invite">New school? Start a <b>free 90-day trial</b>. After the trial: ₦50,000/term flat (up to 300 students) or ₦500/student/term. Pay early and it extends from your trial end — no days lost. Pilot schools: free until 28 Feb 2027.</p>
+    <div class="gate-actions">
+      <button class="gate-secondary" id="gateTrialBtn" type="button">Start free 90-day trial</button>
+      <button class="gate-secondary" id="gatePayBtn" type="button">Pay subscription / Renew</button>
+    </div>
     <p class="gate-foot">Protected pilot access — FIOS-GRID</p>
   </form>
 </div>
@@ -909,16 +913,25 @@ function setAccessStatus(){
   var el=document.getElementById("accessStatusText");
   if(!el) return;
   var entry=window.__fiosAccessEntry;
-  el.textContent=entry
-    ? "Access: "+entry.label+(entry.expiry?" · expires "+fmtDate(entry.expiry):" · no expiry")
-    : "Access: locked";
+  if(!entry){el.textContent="Access: locked";return;}
+  var daysLeft=null;
+  if(entry.expiry){
+    daysLeft=Math.round((new Date(entry.expiry+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000);
+  }
+  el.textContent="Access: "+entry.label+
+    (entry.schoolName?" · "+entry.schoolName:"")+
+    (entry.expiry?" · expires "+fmtDate(entry.expiry)+
+      (daysLeft!==null?" ("+daysLeft+" day"+(daysLeft===1?"":"s")+" left)":"")
+      :" · no expiry")+
+    (entry.expiry&&daysLeft!==null&&daysLeft<=14?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost.":"");
 }
 function unlock(entry,remember){
   window.__fiosAccessEntry=entry;
   window.__fiosAccessUnlocked=true;
   if(remember){
     try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(
-      {label:entry.label,expiry:entry.expiry,hash:entry.hash})); }catch(err){}
+      {label:entry.label,expiry:entry.expiry,hash:entry.hash,
+       server:!!entry.server,schoolName:entry.schoolName||""})); }catch(err){}
   }
   document.body.classList.remove("locked");
   document.body.classList.add("unlocked");
@@ -950,7 +963,11 @@ try{
   if(raw){
     var stored=JSON.parse(raw);
     var entry=stored&&stored.hash?findByHash(String(stored.hash)):null;
-    if(entry&&entry.label===stored.label&&(entry.expiry||null)===(stored.expiry||null)){
+    if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
+      entry={label:String(stored.label),expiry:stored.expiry||null,
+        hash:String(stored.hash),server:true,schoolName:stored.schoolName||""};
+    }
+    if(entry&&(entry.server||(entry.label===stored.label&&(entry.expiry||null)===(stored.expiry||null)))){
       if(isExpired(entry)){
         localStorage.removeItem(UNLOCK_KEY);
         pendingMessage=EXPIRED_MSG;
@@ -965,6 +982,16 @@ try{
 if(!window.__fiosAccessUnlocked){
   document.body.classList.add("locked");
   if(pendingMessage) showError(pendingMessage);
+}
+/* Server-issued trial/paid code: re-check online in the background so a
+   renewal made on another device updates this device's expiry. Only an
+   explicit expired/suspended answer locks; being offline never does. */
+if(window.__fiosAccessUnlocked&&window.__fiosAccessEntry&&window.__fiosAccessEntry.server){
+  var rememberedHash=window.__fiosAccessEntry.hash;
+  /* The plaintext code is not stored; verify by hash is not offered by
+     the API, so expiry refresh happens next time the code is typed.
+     Cached expiry above remains the offline authority until then. */
+  void rememberedHash;
 }
 
 /* SHA-256 via crypto.subtle where available (hosted page), with a
@@ -1065,18 +1092,51 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
   checking=true;
   button.disabled=true; button.textContent="Checking…";
   sha256Hex(code).then(function(hash){
-    checking=false;
     var entry=findByHash(hash);
     if(entry&&!isExpired(entry)){
-      failures=0;
-      input.value="";
+      checking=false;failures=0;input.value="";
       button.disabled=false; button.textContent="Unlock";
       unlock(entry,true);
-    }else{
-      failures++;
-      showError(entry?EXPIRED_MSG:WRONG_MSG);
-      applyDelay();
+      return null;
     }
+    if(entry&&isExpired(entry)){
+      checking=false;failures++;
+      showError(EXPIRED_MSG+" Tap Pay subscription below and enter this same code to renew.");
+      applyDelay();
+      return null;
+    }
+    /* Not a built-in code: check server-issued trial/paid codes online. */
+    return fetch("https://fios-fees-api.rcfunical.workers.dev/api/results/access/verify",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({code:code})
+    }).then(function(r){return r.json().catch(function(){return{};});})
+    .then(function(data){
+      checking=false;
+      if(data&&data.valid){
+        failures=0;input.value="";
+        button.disabled=false; button.textContent="Unlock";
+        unlock({label:data.label||"FIOS Results subscription",
+          expiry:data.expiry||null,hash:hash,server:true,
+          schoolName:data.schoolName||""},true);
+      }else if(data&&data.reason==="expired"){
+        failures++;
+        showError("Your trial/subscription has expired. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.");
+        applyDelay();
+      }else if(data&&data.reason==="suspended"){
+        failures++;
+        showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 09161140867.");
+        applyDelay();
+      }else if(data&&data.error){
+        button.disabled=false; button.textContent="Unlock";
+        showError(data.error.message||WRONG_MSG);
+      }else{
+        failures++;showError(WRONG_MSG);applyDelay();
+      }
+    }).catch(function(){
+      checking=false;
+      button.disabled=false; button.textContent="Unlock";
+      showError("Could not check that code online. Check your internet connection and try again. Built-in pilot codes work offline.");
+    });
   }).catch(function(){
     checking=false;
     button.disabled=false; button.textContent="Unlock";
@@ -1087,7 +1147,253 @@ document.addEventListener("DOMContentLoaded",function(){
   setAccessStatus();
   var lockBtn=document.getElementById("lockAppBtn");
   if(lockBtn) lockBtn.addEventListener("click",function(){ window.__fiosLockApp(); });
+  var gateTrial=document.getElementById("gateTrialBtn");
+  if(gateTrial) gateTrial.addEventListener("click",function(){
+    if(window.__fiosOpenSubscribe) window.__fiosOpenSubscribe("trial"); });
+  var gatePay=document.getElementById("gatePayBtn");
+  if(gatePay) gatePay.addEventListener("click",function(){
+    if(window.__fiosOpenSubscribe) window.__fiosOpenSubscribe("pay",
+      document.getElementById("accessCodeInput").value.trim()); });
+  var subBtn=document.getElementById("subscribeBtn");
+  if(subBtn) subBtn.addEventListener("click",function(){
+    if(window.__fiosOpenSubscribe) window.__fiosOpenSubscribe("pay"); });
   if(!window.__fiosAccessUnlocked) setTimeout(function(){ input.focus(); },80);
+});
+})();
+</script>
+
+<!-- FIOS Results trial + subscription (15 Dec 2026, mirrors FIOS Fees):
+     new schools start a free 90-day trial (server-issued access code),
+     then subscribe in-app; paying early extends from the trial/paid end
+     so no days are lost. Pilot codes keep free access to 28 Feb 2027. -->
+<div id="subOverlay" role="dialog" aria-modal="true" aria-labelledby="subTitle" hidden>
+  <div class="sub-card">
+    <button class="sub-close" id="subCloseBtn" type="button" aria-label="Close">✕</button>
+    <h2 id="subTitle">FIOS Results subscription</h2>
+    <p class="sub-rule"><b>Free 90-day trial</b> for new schools. After the trial:
+      <b>₦50,000 per term</b> flat (up to 300 students) or <b>₦500 per student per term</b>.
+      Pay early and your access extends from your trial end — <b>no days lost</b>.
+      Pilot schools keep free access until <b>28 Feb 2027</b>.</p>
+
+    <div class="sub-tabs" role="tablist">
+      <button type="button" id="subTabTrial" class="sub-tab active">Start free trial</button>
+      <button type="button" id="subTabPay" class="sub-tab">Pay subscription</button>
+    </div>
+
+    <form id="trialForm" novalidate>
+      <label>School name<input id="trialSchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
+      <label>Email<input id="trialEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
+      <button class="sub-primary" id="trialBtn" type="submit">Start my free 90-day trial</button>
+      <p class="sub-note">One free trial per school email. Your access code appears here — save it safely.</p>
+    </form>
+
+    <form id="payForm" hidden novalidate>
+      <label>School name<input id="paySchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
+      <label>Email<input id="payEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
+      <fieldset class="sub-plans">
+        <legend>Choose price (per term)</legend>
+        <label class="sub-plan"><input type="radio" name="payPlan" value="flat" checked>
+          <span><b>Flat ₦50,000 / term</b><small>Up to 300 students</small></span></label>
+        <label class="sub-plan"><input type="radio" name="payPlan" value="per_student">
+          <span><b>₦500 / student / term</b><small>For smaller or larger schools</small></span></label>
+      </fieldset>
+      <label>Number of students<input id="payStudents" type="number" min="1" max="20000" inputmode="numeric" placeholder="e.g. 250"></label>
+      <label>Your current access code <span class="sub-optional">(trial or pilot code — leave blank if you have none)</span>
+        <input id="payExistingCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="FIOS-XXXX-XXXX"></label>
+      <p class="sub-total" id="payTotal">Total: ₦50,000 for one term</p>
+      <button class="sub-primary" id="payBtn" type="submit">Pay by transfer, card or USSD</button>
+      <p class="sub-note">Payment goes to FIOS-GRID. Your code is extended automatically once Paystack confirms — do not pay twice.</p>
+    </form>
+
+    <div id="subResult" class="sub-result" hidden></div>
+    <p class="sub-error" id="subError" role="alert" aria-live="polite"></p>
+    <p class="sub-foot">Powered by FIOS-GRID · WhatsApp 09161140867</p>
+  </div>
+</div>
+<style>
+#subOverlay{position:fixed;inset:0;z-index:120;background:rgba(7,29,73,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:18px 14px}
+#subOverlay[hidden]{display:none}
+.sub-card{position:relative;background:var(--panel);color:var(--ink);border-radius:20px;max-width:480px;width:100%;padding:26px 24px 20px;box-shadow:0 22px 55px rgba(0,0,0,.35);border-top:5px solid var(--blue)}
+.sub-card h2{margin:0 34px 8px 0;font-size:1.35rem}
+.sub-close{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font-size:1rem}
+.sub-rule{color:var(--muted);line-height:1.5;margin:0 0 16px}
+.sub-tabs{display:flex;gap:8px;margin-bottom:16px}
+.sub-tab{flex:1;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800}
+.sub-tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.sub-card form label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px}
+.sub-card form input[type=text],.sub-card form input[type=email],.sub-card form input[type=number]{display:block;width:100%;margin-top:6px;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;font-size:1.05rem;min-height:54px;box-sizing:border-box}
+.sub-plans{border:0;padding:0;margin:0 0 12px}
+.sub-plans legend{font-weight:800;font-size:.92rem;margin-bottom:8px}
+.sub-plan{display:flex !important;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.sub-plan input{width:22px;height:22px;margin-top:2px;flex:none}
+.sub-plan small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
+.sub-optional{color:var(--muted);font-weight:600}
+.sub-total{font-size:1.15rem;font-weight:900;margin:4px 0 12px}
+.sub-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);color:#fff;border-radius:12px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:58px}
+.sub-primary:disabled{opacity:.55}
+.sub-note{color:var(--muted);font-size:.92rem;line-height:1.45}
+.sub-result{border:1.5px solid var(--ok);background:var(--auto);border-radius:14px;padding:16px;margin-top:14px;line-height:1.5}
+.sub-code{font-size:1.5rem;font-weight:900;letter-spacing:.08em;text-align:center;margin:10px 0;word-break:break-all}
+.sub-result .sub-primary{margin-top:10px}
+.sub-error{display:none;background:var(--danger-bg);color:var(--danger);border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:700;margin-top:14px;line-height:1.45}
+.sub-error.show{display:block}
+.sub-foot{text-align:center;color:var(--muted);font-size:.85rem;font-weight:700;margin:16px 0 0}
+.gate-actions{display:grid;gap:10px;margin-top:16px}
+.gate-secondary{width:100%;background:var(--panel);border:1.5px solid var(--blue);color:var(--blue);border-radius:12px;padding:14px 18px;font-size:1.05rem;font-weight:800;min-height:56px}
+@media print{#subOverlay{display:none !important}}
+</style>
+<script>
+(function(){
+"use strict";
+var API="https://fios-fees-api.rcfunical.workers.dev";
+var overlay=document.getElementById("subOverlay");
+var errorBox=document.getElementById("subError");
+var resultBox=document.getElementById("subResult");
+function showError(msg){errorBox.textContent=msg||"";errorBox.classList.toggle("show",!!msg);}
+function showResult(html){resultBox.innerHTML=html;resultBox.hidden=!html;}
+function fmtDate(iso){if(!iso)return"";var m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];var p=iso.split("-");return parseInt(p[2],10)+" "+m[parseInt(p[1],10)-1]+" "+p[0];}
+function naira(n){return "₦"+Number(n).toLocaleString("en-NG");}
+function switchTab(which){
+  var trial=which==="trial";
+  document.getElementById("trialForm").hidden=!trial;
+  document.getElementById("payForm").hidden=trial;
+  document.getElementById("subTabTrial").classList.toggle("active",trial);
+  document.getElementById("subTabPay").classList.toggle("active",!trial);
+  showError("");showResult("");
+}
+window.__fiosOpenSubscribe=function(which,prefillCode){
+  switchTab(which==="pay"?"pay":"trial");
+  if(prefillCode)document.getElementById("payExistingCode").value=prefillCode;
+  overlay.hidden=false;
+};
+function closeSub(){overlay.hidden=true;}
+document.getElementById("subCloseBtn").addEventListener("click",closeSub);
+overlay.addEventListener("click",function(e){if(e.target===overlay)closeSub();});
+document.getElementById("subTabTrial").addEventListener("click",function(){switchTab("trial");});
+document.getElementById("subTabPay").addEventListener("click",function(){switchTab("pay");});
+function apiPost(path,body){
+  return fetch(API+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){return r.json().catch(function(){return{};}).then(function(data){
+      if(!r.ok)throw new Error((data.error&&data.error.message)||"Something went wrong. Please try again.");
+      return data;});});
+}
+function useCode(code){
+  closeSub();
+  var input=document.getElementById("accessCodeInput");
+  if(window.__fiosAccessUnlocked){return;}
+  input.value=code;
+  document.getElementById("accessForm").dispatchEvent(new Event("submit",{cancelable:true}));
+}
+function codeResult(title,code,expiry,note){
+  showResult("<b>"+title+"</b>"+(code?'<div class="sub-code">'+code+"</div>":"")+
+    (expiry?"<p>Access until <b>"+fmtDate(expiry)+"</b>.</p>":"")+
+    "<p>"+note+"</p>"+
+    (code?'<button class="sub-primary" id="subUseCode" type="button">Use this code now</button>':""));
+  var btn=document.getElementById("subUseCode");
+  if(btn)btn.addEventListener("click",function(){useCode(code);});
+}
+document.getElementById("trialForm").addEventListener("submit",function(e){
+  e.preventDefault();showError("");showResult("");
+  var btn=document.getElementById("trialBtn");
+  btn.disabled=true;btn.textContent="Starting your trial…";
+  apiPost("/api/results/trial",{
+    schoolName:document.getElementById("trialSchool").value.trim(),
+    email:document.getElementById("trialEmail").value.trim()
+  }).then(function(data){
+    codeResult("Your free 90-day trial has started 🎉",data.accessCode,data.expiresOn,
+      "Save this code safely — it is your school's key to FIOS Results. When the trial ends, tap <b>Pay subscription</b> and enter this same code to continue without losing your work.");
+  }).catch(function(err){showError(err.message);})
+  .finally(function(){btn.disabled=false;btn.textContent="Start my free 90-day trial";});
+});
+function payPlan(){
+  var checked=document.querySelector('input[name="payPlan"]:checked');
+  return checked?checked.value:"flat";
+}
+function updateTotal(){
+  var students=parseInt(document.getElementById("payStudents").value,10);
+  var total=payPlan()==="per_student"?(students>0?students*500:null):50000;
+  document.getElementById("payTotal").textContent=total?
+    "Total: "+naira(total)+" for one term":"Total: enter number of students";
+}
+document.querySelectorAll('input[name="payPlan"]').forEach(function(r){r.addEventListener("change",updateTotal);});
+document.getElementById("payStudents").addEventListener("input",updateTotal);
+updateTotal();
+function loadPaystack(){
+  if(window.PaystackPop)return Promise.resolve();
+  return new Promise(function(resolve,reject){
+    var s=document.createElement("script");
+    s.src="https://js.paystack.co/v1/inline.js";
+    s.onload=function(){window.PaystackPop?resolve():reject(new Error("Payment page could not load."));};
+    s.onerror=function(){reject(new Error("Payment page could not load. Check your internet and try again."));};
+    document.head.appendChild(s);
+  });
+}
+function pollPayment(reference,attempt,existingCode){
+  if(attempt>60){
+    showResult("<b>Waiting for confirmation…</b><p>Your payment is still being confirmed by Paystack (bank transfers can take a few minutes). Do not pay again. Close this and check again shortly, or contact FIOS-GRID on WhatsApp 09161140867 with reference <b>"+reference+"</b>.</p>");
+    return;
+  }
+  fetch(API+"/api/results/subscription/payments/"+encodeURIComponent(reference))
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(data.status==="success"){
+        if(data.accessCode){
+          codeResult("Payment confirmed — subscription active 🎉",data.accessCode,data.periodEnd,
+            "Save this code safely — it is your school's key to FIOS Results.");
+        }else{
+          codeResult("Payment confirmed — subscription extended 🎉",existingCode||null,data.periodEnd,
+            "Your existing code now runs to the date above. No trial or pilot days were lost.");
+        }
+        return;
+      }
+      if(data.status==="flagged"){
+        showError("Your payment needs attention and has not activated access yet. Contact FIOS-GRID on WhatsApp 09161140867 with reference "+reference+".");
+        return;
+      }
+      showResult("<b>Waiting for Paystack confirmation…</b><p>Do not pay again. This page updates automatically.</p>");
+      setTimeout(function(){pollPayment(reference,attempt+1,existingCode);},5000);
+    })
+    .catch(function(){setTimeout(function(){pollPayment(reference,attempt+1,existingCode);},5000);});
+}
+document.getElementById("payForm").addEventListener("submit",function(e){
+  e.preventDefault();showError("");showResult("");
+  var btn=document.getElementById("payBtn");
+  var existingCode=document.getElementById("payExistingCode").value.trim();
+  var students=parseInt(document.getElementById("payStudents").value,10);
+  btn.disabled=true;btn.textContent="Preparing payment…";
+  apiPost("/api/results/subscription/pay",{
+    schoolName:document.getElementById("paySchool").value.trim(),
+    email:document.getElementById("payEmail").value.trim(),
+    planChoice:payPlan(),
+    studentCount:students>0?students:null,
+    existingCode:existingCode||null
+  }).then(function(intent){
+    return loadPaystack().then(function(){
+      btn.disabled=false;btn.textContent="Pay by transfer, card or USSD";
+      var handler=window.PaystackPop.setup({
+        key:intent.publicKey,
+        email:intent.email,
+        amount:intent.amountKobo,
+        currency:"NGN",
+        channels:["bank_transfer","card","ussd"],
+        ref:intent.reference,
+        metadata:{custom_fields:[
+          {display_name:"Product",variable_name:"product",value:"fios-results"},
+          {display_name:"School",variable_name:"school",value:intent.schoolName||""}
+        ]},
+        callback:function(){pollPayment(intent.reference,0,existingCode);},
+        onBankTransferConfirmationPending:function(){pollPayment(intent.reference,0,existingCode);},
+        onClose:function(){
+          showResult("<b>Payment window closed.</b><p>If you already paid, wait a moment — confirmation is automatic. Reference: <b>"+intent.reference+"</b></p>");
+          pollPayment(intent.reference,0,existingCode);
+        }
+      });
+      handler.openIframe();
+    });
+  }).catch(function(err){
+    btn.disabled=false;btn.textContent="Pay by transfer, card or USSD";
+    showError(err.message);
+  });
 });
 })();
 </script>
@@ -1352,6 +1658,7 @@ document.addEventListener("DOMContentLoaded",function(){
       <h2>Access</h2>
       <p class="sub" id="accessStatusText">Access: locked</p>
       <div class="toolbar" style="margin:0">
+        <button class="btn primary" id="subscribeBtn" type="button">Pay subscription / Renew</button>
         <button class="btn" id="lockAppBtn" type="button">Lock app</button>
         <span class="hint">Locking returns to the access-code screen. Your schools, classes and results stay saved on this device, untouched.</span>
       </div>
