@@ -1244,9 +1244,10 @@ document.addEventListener("DOMContentLoaded",function(){
 
     <form id="trialForm" novalidate>
       <label>School name<input id="trialSchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
+      <label>Town / city<input id="trialTown" type="text" autocomplete="address-level2" placeholder="e.g. Owerri"></label>
       <label>Email<input id="trialEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
       <button class="sub-primary" id="trialBtn" type="submit">Start my free 90-day trial</button>
-      <p class="sub-note">One free trial per school email. Your access code appears here — save it safely.</p>
+      <p class="sub-note">One free 90-day trial per school branch. If your school has branches, include the branch in the school name (e.g. “Sunrise Academy, Ikenegbu”) — each branch trials and subscribes separately. Your access code appears here — save it safely.</p>
     </form>
 
     <form id="payForm" hidden novalidate>
@@ -1360,6 +1361,7 @@ document.getElementById("trialForm").addEventListener("submit",function(e){
   btn.disabled=true;btn.textContent="Starting your trial…";
   apiPost("/api/results/trial",{
     schoolName:document.getElementById("trialSchool").value.trim(),
+    town:document.getElementById("trialTown").value.trim(),
     email:document.getElementById("trialEmail").value.trim()
   }).then(function(data){
     if(window.__fiosRememberAccess)window.__fiosRememberAccess({code:data.accessCode,kind:"trial",expiry:data.expiresOn,schoolName:data.schoolName||document.getElementById("trialSchool").value.trim()});
