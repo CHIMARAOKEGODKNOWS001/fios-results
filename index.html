@@ -1994,12 +1994,9 @@ function themeStyleAttr(palette){
     ";--rc-muted:"+p.muted+";--rc-faint:"+p.faint+";--rc-ink:"+p.ink+
     ";--rc-stamp:"+p.stamp+";--rc-stamp-border:"+p.stampBorder;
 }
-/* Discreet FIOS-GRID branding at the foot of the result sheet, below the
-   signatures/stamp — small, and never in place of the school's own logo. */
-function brandFooterHTML(){
-  return '<div class="rc-brand"><img src="'+FIOS_BRAND_LOGO+'" alt="" aria-hidden="true">'+
-    '<span>Powered by <b>FIOS-GRID</b></span></div>';
-}
+/* Report cards and broadsheets are school-only documents: no vendor
+   footer on preview, print, PDF or Word output. App branding stays in
+   the app chrome, footer and subscription screen. */
 var STORAGE_KEY = "fios-results-state-v3";
 var LEGACY_STORAGE_KEY = "fios-results-state-v2";
 var uidCounter = 1000;
@@ -3438,7 +3435,6 @@ function reportCardHTML(d, editable, logoTappable){
       '<div><div class="sig">Principal’s Signature</div></div>'+
       '<div class="stamp">School Stamp</div>'+
     '</div>'+
-    brandFooterHTML()+
   '</div>';
 }
 
@@ -3774,16 +3770,6 @@ function pdfPageContent(d,imageName,brandImageName){
   text(stampX+sw/2,y+T.sigH/2+3,"SCHOOL STAMP",8.5,"F2",PAL.stamp,"center");
   y+=T.sigH;
   line(M,y+T.footGap-9,M+CW,y+T.footGap-9,PAL.hair,0.6);
-  /* Powered-by footer: small FIOS-GRID mark beside the text, centred. */
-  var brandText="Powered by FIOS-GRID", brandSize=8.5;
-  var brandTextW=textWidth(brandText,brandSize,true);
-  var footerY=y+T.footGap+7;
-  var footerX=W/2-(brandTextW+25)/2;
-  if(brandImageName){
-    ops.push("q 16 0 0 16 "+footerX.toFixed(1)+" "+(H-footerY-4).toFixed(1)+
-      " cm /"+brandImageName+" Do Q");
-  }
-  text(footerX+25,footerY,brandText,brandSize,"F2","#52637a");
   return ops.join("\n");
 }
 
@@ -4017,7 +4003,6 @@ function buildBroadsheetPdfBytes(){
       text(M,y,ln,8.5,"F1","#33465f","left"); y+=12;
     });
   }
-  text(W/2,H-20,"Powered by FIOS-GRID",8,"F2","#52637a","center");
 
   var objects=[];
   function addObject(body){ objects.push(body); return objects.length; }
@@ -4429,13 +4414,6 @@ function buildDocxBytes(d){
         right:{val:"dashed",color:PAL.stampBorder,sz:9}},
       cellMar:{top:T.stampMar,left:40,bottom:T.stampMar,right:40}})
   ]],[3300,300,3300,300,3300],{borders:nilBorders,cellMar:{top:0,left:0,bottom:0,right:0}});
-  /* Powered-by footer: small FIOS-GRID mark beside the text. */
-  body+=docxPara(
-    docxImageRun("rIdBrandLogo","fios-grid-logo.jpg","FIOS-GRID Logo",190500,190500,2)+
-    docxRun("  Powered by ",{size:8.5,color:"#52637a"})+
-    docxRun("FIOS-GRID",{bold:true,size:8.5,color:"#071d49"}),
-    {align:"center",spaceBefore:T.footer,spaceAfter:0});
-
   var documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '+
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '+
@@ -4752,7 +4730,7 @@ function openPreviewBroadsheet(){
     '<div style="overflow-x:auto">'+broadsheetTableHTML(true)+'</div>'+
     '<p style="color:#33465f;font-size:.88rem;line-height:1.55;margin:14px 2px 0">'+
     esc(broadsheetSummaryText(computeAll()))+'</p>'+
-    brandFooterHTML()+'</div>';
+    '</div>';
   $("previewBody").innerHTML=html;
   $("printArea").innerHTML='<div class="print-broadsheet" style="'+themeStyleAttr(paletteForSettings(s))+'"><h2>'+esc(s.school)+'</h2>'+
     '<p>Class Broadsheet • '+esc(className())+' • '+esc(s.term)+', '+esc(s.session)+'</p>'+
