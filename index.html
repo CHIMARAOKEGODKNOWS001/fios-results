@@ -888,7 +888,8 @@ button,input,select,textarea{min-height:48px}
 .access-detail{color:var(--ink) !important;font-weight:700;font-size:1rem !important}
 #accessGate{background:var(--bg) !important}
 .gate-card{border:1px solid var(--line);border-top:5px solid var(--blue);box-shadow:0 10px 34px rgba(16,24,40,.12)}
-.top-chips{align-items:center}
+.top-chips{align-items:center;gap:6px}
+.school-switcher{max-width:190px;padding:6px 10px;font-size:.94rem;text-overflow:ellipsis}
 .theme-toggle{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px;white-space:nowrap;width:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 @media (max-width:640px){
   .top-chips .access-pill,.top-chips .saved-chip{grid-column:1/-1;justify-self:start;white-space:nowrap}
@@ -2235,7 +2236,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     </div>
     <div class="panel">
       <h2>Schools</h2>
-      <p class="sub">Each school keeps its own name, logo and classes — and each class keeps its own students, subjects and saved results. Switch schools here or from the header — nothing mixes between schools or between classes.</p>
+      <p class="sub">Each school keeps its own logo, classes and results. Nothing mixes.</p>
       <div class="toolbar" style="margin:0">
         <div class="field" style="min-width:210px;flex:1 1 210px;max-width:340px">
           <label for="settingsSchoolSwitcher">Active school</label>
@@ -2243,7 +2244,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         </div>
         <button class="btn primary" id="addSchoolBtn" type="button">+ Add new school</button>
       </div>
-      <p class="hint" style="margin:10px 0 0">To rename a school, edit “School name” below. To clear a school&rsquo;s records or delete a school, use the Danger zone at the bottom of Settings.</p>
+      <p class="hint" style="margin:10px 0 0">Rename the school below. Delete it in the Danger zone.</p>
     </div>
 
     <div class="panel">
@@ -6864,13 +6865,6 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-hero-row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 .acct-hero .acct-signout{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.55);
   color:#fff;border-radius:999px;padding:9px 16px;font-weight:800;min-height:44px}
-.acct-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
-@media (min-width:760px){.acct-tiles{grid-template-columns:repeat(4,1fr)}}
-.acct-tile{text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);
-  border-radius:18px;padding:18px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
-.acct-tile b{display:block;font-size:1.65rem;line-height:1.1}
-.acct-tile span{display:block;font-weight:800;margin-top:4px}
-.acct-tile small{display:block;color:var(--muted);margin-top:2px}
 .acct-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .acct-tab{flex:1 1 auto;min-height:52px;border-radius:12px;border:1.5px solid var(--line);
   background:var(--panel);color:var(--ink);font-weight:800;padding:10px 14px}
@@ -6908,6 +6902,74 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-row .grow{flex:1;min-width:0}
 .acct-row b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
 .acct-row span{display:block;color:var(--muted);font-size:.92rem;line-height:1.45;overflow-wrap:anywhere}
+.acct-hero{padding:20px 22px;margin-bottom:12px}
+.acct-hero-row{flex-wrap:nowrap}
+.acct-hero-row>div{min-width:0}
+.acct-hero .acct-signout{flex:none;padding:8px 14px;min-height:42px}
+.acct-hero h2{font-size:1.5rem}
+@media (max-width:480px){.acct-hero{padding:18px}
+  .acct-hero h2{font-size:1.25rem;white-space:nowrap}
+  .acct-hero p{display:none}}
+.acct-tabs{gap:4px;flex-wrap:nowrap;background:var(--auto);border:1px solid var(--line);
+  border-radius:14px;padding:4px;margin-bottom:14px}
+.acct-tab{flex:1 1 0;min-width:0;min-height:46px;border:0;border-radius:10px;background:transparent;
+  padding:9px 6px;font-size:.95rem;white-space:nowrap}
+.acct-tab.active{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(7,87,232,.25)}
+.acct-overview{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-overview-lead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+  padding:18px 20px 14px}
+.acct-overview-lead small{display:block;color:var(--muted);font-weight:800;font-size:.85rem;
+  letter-spacing:.06em;text-transform:uppercase}
+.acct-overview-lead b{display:block;font-size:2rem;line-height:1.1;margin-top:4px}
+.acct-overview-lead span{color:var(--muted);font-size:.9rem;text-align:right;line-height:1.4}
+.acct-stats{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--line)}
+@media (min-width:760px){.acct-stats{grid-template-columns:repeat(4,1fr)}}
+.acct-stat{box-sizing:border-box;text-align:left;background:transparent;border:0;border-top:0;color:var(--ink);
+  padding:14px 16px;min-height:64px}
+.acct-stat:nth-child(odd){border-right:1px solid var(--line)}
+.acct-stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+@media (min-width:760px){.acct-stat{border-right:1px solid var(--line)}
+  .acct-stat:last-child{border-right:0}
+  .acct-stat:nth-child(-n+2){border-bottom:0}}
+.acct-stat:hover,.acct-stat:focus-visible{background:var(--auto)}
+.acct-stat b{display:block;font-size:1.35rem;line-height:1.1}
+.acct-stat span{display:block;color:var(--muted);font-weight:700;font-size:.88rem;margin-top:3px}
+.acct-attention{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--line);
+  color:var(--muted);font-size:.92rem;font-weight:700}
+.acct-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 2px 10px}
+.acct-section-head h3{margin:0;font-size:1.05rem}
+.acct-section-head span{color:var(--muted);font-size:.88rem;font-weight:700}
+.acct-open-app{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  border-radius:16px;padding:15px 18px;margin-top:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-open-app b{display:block;font-size:1rem}
+.acct-open-app span{display:block;color:var(--muted);font-size:.9rem;margin-top:2px}
+.acct-open-app .acct-school-chevron{font-size:1.4rem}
+.acct-school-select{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-school-select-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;border-bottom:1px solid var(--line)}
+.acct-school-select-head b{font-size:.98rem}
+.acct-school-select-head span{color:var(--muted);font-size:.85rem;font-weight:700;white-space:nowrap}
+.acct-school-list{display:grid;grid-template-columns:minmax(0,1fr);max-height:min(46vh,380px);overflow-y:auto;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.acct-school-row{box-sizing:border-box;min-height:54px;padding:9px 14px;gap:10px;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;background:transparent;box-shadow:none}
+.acct-school-row:last-child{border-bottom:0}
+.acct-school-row:hover,.acct-school-row:focus-visible{background:var(--auto)}
+.acct-school-row b{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-school-row .grow{overflow:hidden}
+.acct-school-row .grow span{font-size:.86rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-school-row .acct-pill{padding:4px 9px;font-size:.78rem}
+.acct-school-row .acct-money-amt{font-size:1rem}
+.acct-school-chevron{flex:none;color:var(--muted);font-size:1.25rem;line-height:1}
+@media (min-width:860px){.acct-school-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:420px}
+  .acct-school-row:nth-child(odd){border-right:1px solid var(--line)}}
+.acct-money-list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.acct-money-list .acct-money-row{border:0;border-bottom:1px solid var(--line);border-radius:0;
+  padding:11px 14px;align-items:center}
+.acct-money-list .acct-money-row:last-child{border-bottom:0}
 .acct-pill{flex:none;border:1.5px solid var(--ok);color:var(--ok);background:var(--auto);
   border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:900;white-space:nowrap}
 .acct-pill.warn{border-color:var(--warn-ink);color:var(--warn-ink);background:var(--warn-bg)}
@@ -7191,6 +7253,15 @@ function subscriptionLine(sub){
     line+=" · "+sub.daysLeft+" day"+(sub.daysLeft===1?"":"s")+" left";
   return line;
 }
+/* Compact school selection: one contained, scrollable list with a
+   count, instead of tall cards lining up down the page. Used for the
+   proprietor school choice, owner Schools and Money by school. */
+function schoolSelectHtml(label,rowsHtml,count){
+  return '<div class="acct-school-select" role="group" aria-label="'+esc(label)+'">'+
+    '<div class="acct-school-select-head"><b>'+esc(label)+'</b><span>'+
+    count+(count===1?" school":" schools")+' · tap one</span></div>'+
+    '<div class="acct-school-list">'+rowsHtml+'</div></div>';
+}
 function showProprietor(){
   var schools=(me&&me.schools)||[];
   var email=session&&session.user&&session.user.email||"";
@@ -7205,16 +7276,16 @@ function showProprietor(){
     html+='<div class="acct-empty">No school is linked to this account yet. '+
       "Ask FIOS-GRID for an invite link for your school.</div>";
   }else{
-    html+='<div class="acct-list">'+schools.map(function(sc,i){
-      return '<button type="button" class="acct-row" data-open-school="'+i+'">'+
+    html+=schoolSelectHtml("Select your school",schools.map(function(sc,i){
+      return '<button type="button" class="acct-row acct-school-row" data-open-school="'+i+'">'+
         '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
         esc(sc.suspended?"Suspended — contact FIOS-GRID on WhatsApp 09161140867":
           subscriptionLine(sc.subscription))+
         (sc.term?" · "+esc(sc.term):"")+"</span></span>"+
-        subscriptionPill(sc.subscription,sc.suspended)+"</button>";
-    }).join("")+"</div>"+
-    '<p class="acct-note">Tap your school to open report cards. '+
-    "Your records stay on this device, so keep your backup safe.</p>";
+        subscriptionPill(sc.subscription,sc.suspended)+
+        '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
+    }).join(""),schools.length)+
+    '<p class="acct-note">Your records stay on this device, so keep your backup safe.</p>';
   }
   openAccount(html);
   document.getElementById("acctSignOut").addEventListener("click",signOut);
@@ -7279,9 +7350,37 @@ function showOwner(){
     document.getElementById("acctSignOut").addEventListener("click",signOut);
   });
 }
-function ownerTile(tab,big,label,small){
-  return '<button type="button" class="acct-tile" data-owner-tile="'+tab+'"><b>'+
-    esc(big)+"</b><span>"+esc(label)+"</span><small>"+esc(small)+"</small></button>";
+function ownerStat(tab,big,label){
+  return '<button type="button" class="acct-stat" data-owner-tile="'+tab+'"><b>'+
+    esc(big)+"</b><span>"+esc(label)+"</span></button>";
+}
+/* Overview, decluttered: one summary panel. The money leads, four
+   tappable numbers below it, and only what needs attention is named.
+   No tiles repeating the tabs, no panel repeating the numbers. */
+function overviewHtml(d){
+  var t=d.totals,notes=[];
+  if(t.schoolsSuspended)notes.push(t.schoolsSuspended+" suspended");
+  if(t.schoolsPaymentDue)notes.push(t.schoolsPaymentDue+" payment due");
+  if(t.pendingInvites)notes.push(t.pendingInvites+" invite"+(t.pendingInvites===1?"":"s")+" waiting");
+  var html='<div class="acct-overview">'+
+    '<div class="acct-overview-lead"><div><small>Paid to FIOS-GRID</small><b>'+
+    naira(t.subscriptionPaidNgn)+'</b></div><span>'+
+    (t.schoolsTrial+t.schoolsActive)+" on trial or active</span></div>"+
+    '<div class="acct-stats">'+
+    ownerStat("schools",t.schools,"Schools")+
+    ownerStat("people",t.people,"People")+
+    ownerStat("schools",t.schoolsTrial+t.schoolsActive,"Trial or active")+
+    ownerStat("people",t.pendingInvites,"Invites waiting")+
+    "</div>"+
+    (notes.length?'<div class="acct-attention"><span>Needs attention:</span><span>'+
+      esc(notes.join(" · "))+"</span></div>":"")+
+    "</div>"+
+    '<div class="acct-section-head"><h3>Recent money</h3><span>Latest first</span></div>'+
+    recentMoneyHtml(d,5)+
+    '<button class="acct-open-app" id="ownerOpenApp" type="button">'+
+    "<span><b>Open report cards</b><span>Calculator on this device</span></span>"+
+    '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
+  return html;
 }
 function renderOwner(){
   var d=ownerData,t=d.totals;
@@ -7289,40 +7388,20 @@ function renderOwner(){
   var tabs=[["overview","Overview"],["schools","Schools"],["people","People"],["money","Money"]];
   var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
     '<p class="eyebrow">FIOS Results owner</p><h2>Welcome, '+esc(name)+"</h2>"+
-    "<p>Every school, every person, the money. Tap to control.</p></div>"+
+    "<p>Schools, people and money.</p></div>"+
     '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div>'+
-    '<div class="acct-tiles">'+
-    ownerTile("schools",t.schools,"Schools",t.schoolsSuspended+" suspended")+
-    ownerTile("people",t.people,"People",t.pendingInvites+" invites waiting")+
-    ownerTile("money",naira(t.subscriptionPaidNgn),"Paid to FIOS-GRID","subscriptions")+
-    ownerTile("schools",t.schoolsTrial+t.schoolsActive,"On trial or active",
-      t.schoolsPaymentDue+" payment due")+
-    "</div>"+
     '<nav class="acct-tabs" aria-label="Owner">'+tabs.map(function(x){
       return '<button type="button" class="acct-tab'+
-        (ownerTab===x[0]?" active":"")+'" data-owner-tab="'+x[0]+'">'+x[1]+"</button>";
+        (ownerTab===x[0]?" active":"")+'" data-owner-tab="'+x[0]+
+        '" aria-current="'+(ownerTab===x[0])+'">'+x[1]+"</button>";
     }).join("")+"</nav>"+
-    '<div id="ownerBody"></div>'+addSchoolHtml()+
-    '<div class="acct-panel"><h3>Report cards</h3>'+
-    "<p>Open the calculator on this device. School records stay on each school's device.</p>"+
-    '<button class="acct-ghost" id="ownerOpenApp" type="button">Open report cards</button></div>';
+    '<div id="ownerBody"></div>';
   openAccount(html);
   document.getElementById("acctSignOut").addEventListener("click",signOut);
-  document.getElementById("ownerOpenApp").addEventListener("click",function(){
-    closeAccount();
-    if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
-      label:"Owner",schoolName:"",expiry:null,kind:"master",
-      hash:"account:owner",server:true,account:true,schoolId:null});
-  });
   wrap.querySelectorAll("[data-owner-tab]").forEach(function(btn){
     btn.addEventListener("click",function(){
       ownerTab=btn.getAttribute("data-owner-tab");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
   });
-  wrap.querySelectorAll("[data-owner-tile]").forEach(function(btn){
-    btn.addEventListener("click",function(){
-      ownerTab=btn.getAttribute("data-owner-tile");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
-  });
-  bindAddSchool();
   renderOwnerBody();
 }
 function addSchoolHtml(){
@@ -7441,11 +7520,7 @@ function renderOwnerBody(keepFocus,focusFilter){
   var d=ownerData,q=ownerQuery.toLowerCase();
   var html="";
   if(ownerTab==="overview"){
-    html+='<div class="acct-panel"><h3>Today</h3><p>'+
-      d.totals.schools+" schools. "+d.totals.people+" people. "+
-      naira(d.totals.subscriptionPaidNgn)+" paid to FIOS-GRID. "+
-      d.totals.pendingInvites+" invites waiting.</p></div>";
-    html+=recentMoneyHtml(d);
+    html+=overviewHtml(d);
   }else if(ownerTab==="schools"){
     html+=ownerSearchHtml("Search school, proprietor, phone…");
     var searched=d.schools.filter(function(sc){
@@ -7459,27 +7534,30 @@ function renderOwnerBody(keepFocus,focusFilter){
     var schools=ownerSchoolFilter==="all"?searched
       :searched.filter(function(sc){
         return schoolStatusKey(sc)===ownerSchoolFilter;});
-    html+=schools.length?'<div class="acct-list">'+schools.map(function(sc){
-      return '<button type="button" class="acct-row" data-school-id="'+esc(sc.id)+'">'+
+    html+=schools.length?schoolSelectHtml("Select a school",schools.map(function(sc){
+      return '<button type="button" class="acct-row acct-school-row" data-school-id="'+esc(sc.id)+'">'+
         '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
-        esc([sc.proprietorName,sc.town,subscriptionLine(sc.subscription)]
+        esc([sc.proprietorName,sc.town]
           .filter(Boolean).join(" · "))+"</span></span>"+
-        subscriptionPill(sc.subscription,sc.suspended)+"</button>";
-    }).join("")+"</div>"
+        subscriptionPill(sc.subscription,sc.suspended)+
+        '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
+    }).join(""),schools.length)
       :(d.schools.length
         ?'<div class="acct-empty">No school matches this search and filter. '+
           "Try another search, or tap All.</div>"
         :'<div class="acct-empty">No school found. Add one below.</div>');
+    html+=addSchoolHtml();
   }else if(ownerTab==="people"){
-    html+=ownerSearchHtml("Search name or email…");
+    html+=ownerSearchHtml("Search person or school…");
     var people=d.people.filter(function(person){
-      return !q||(person.name+" "+person.email).toLowerCase().indexOf(q)>-1;});
+      var schools=person.schools.map(function(x){return x.schoolName;}).join(" ");
+      return !q||(person.name+" "+person.email+" "+schools).toLowerCase().indexOf(q)>-1;});
     html+=people.length?'<div class="acct-list">'+people.map(function(person){
       var where=person.schools.map(function(x){
         return x.schoolName+" ("+x.role+")";}).join(", ");
-      var note=person.status==="suspended"
-        ?"Suspended · disappears in "+person.disappearsInDays+" days"
-        :where;
+      var note=(where||"No school yet")+
+        (person.status==="suspended"
+          ?" · Suspended, disappears in "+person.disappearsInDays+" days":"");
       return '<button type="button" class="acct-row" data-user-id="'+esc(person.userId)+'">'+
         '<span class="grow"><b>'+esc(person.name||person.email)+"</b><span>"+
         esc(person.email+" · "+note)+"</span></span>"+
@@ -7495,11 +7573,28 @@ function renderOwnerBody(keepFocus,focusFilter){
             " · ends "+esc(fmtDate(inv.expiresAt))+"</p>";}).join("")+"</div>";
     }
   }else if(ownerTab==="money"){
+    html+=ownerSearchHtml("Search school…");
     html+='<div class="acct-panel"><h3>'+naira(d.totals.subscriptionPaidNgn)+"</h3>"+
-      "<p>Subscriptions paid to FIOS-GRID.</p></div>"+recentMoneyHtml(d);
+      "<p>Paid to FIOS-GRID, school by school.</p></div>"+
+      moneyBySchoolHtml(d,q)+
+      '<div class="acct-panel" style="margin-top:14px"><h3>Recent money</h3>'+
+      "<p>Latest subscription payments, newest first.</p></div>"+
+      recentMoneyHtml(d);
   }
   body.innerHTML=html;
+  body.querySelectorAll("[data-owner-tile]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      ownerTab=btn.getAttribute("data-owner-tile");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
+  });
+  var openApp=document.getElementById("ownerOpenApp");
+  if(openApp)openApp.addEventListener("click",function(){
+    closeAccount();
+    if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
+      label:"Owner",schoolName:"",expiry:null,kind:"master",
+      hash:"account:owner",server:true,account:true,schoolId:null});
+  });
   bindOwnerSearch();
+  bindAddSchool();
   body.querySelectorAll("[data-school-filter]").forEach(function(btn){
     btn.addEventListener("click",function(){
       ownerSchoolFilter=btn.getAttribute("data-school-filter");
@@ -7527,10 +7622,45 @@ function renderOwnerBody(keepFocus,focusFilter){
       if(person)showPersonDetail(person);});
   });
 }
-function recentMoneyHtml(d){
+/* Money per school, like FIOS Fees: every school with the total it
+   has paid to FIOS-GRID, highest first. Tap a school for its detail.
+   Schools on trial show no payment yet, so nobody is missing. */
+function moneyBySchoolHtml(d,q){
+  var schools=d.schools.filter(function(sc){
+    return !q||(sc.name+" "+sc.proprietorName+" "+sc.town)
+      .toLowerCase().indexOf(q)>-1;})
+    .slice().sort(function(a,b){
+      return (b.paidNgn||0)-(a.paidNgn||0)||a.name.localeCompare(b.name);});
+  if(!schools.length)
+    return '<div class="acct-empty">'+
+      (d.schools.length?"No school matches this search."
+        :"No school yet. Add one on the Schools tab.")+"</div>";
+  var html=schoolSelectHtml("By school",schools.map(function(sc){
+    var paid=sc.paidNgn||0;
+    var line=paid
+      ?(sc.paidCount?sc.paidCount+(sc.paidCount===1?" payment":" payments"):"Paid")+
+        (sc.lastPaidAt?" · last "+fmtDate(sc.lastPaidAt):"")
+      :"No payment yet";
+    var who=[sc.proprietorName]
+      .filter(Boolean).join(" · ");
+    return '<button type="button" class="acct-row acct-school-row" data-school-id="'+esc(sc.id)+'">'+
+      '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
+      esc([who,line].filter(Boolean).join(" · "))+"</span></span>"+
+      '<span class="acct-money-amt">'+naira(paid)+"</span>"+
+      '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
+  }).join(""),schools.length);
+  var unlinked=d.totals.unlinkedPaidNgn||0;
+  if(unlinked&&!q)
+    html+='<div class="acct-list" style="margin-top:10px">'+
+      '<div class="acct-money-row"><div><b>Not linked to a school</b>'+
+      "<span>Older payments with no school on them</span></div>"+
+      '<div class="acct-money-amt">'+naira(unlinked)+"</div></div></div>";
+  return html;
+}
+function recentMoneyHtml(d,limit){
   if(!d.recentMoney.length)
     return '<div class="acct-empty">No subscription payment yet.</div>';
-  return '<div class="acct-list">'+d.recentMoney.map(function(pay){
+  return '<div class="acct-money-list">'+d.recentMoney.slice(0,limit||d.recentMoney.length).map(function(pay){
     return '<div class="acct-money-row"><div><b>'+esc(pay.schoolName||"FIOS Results")+
       "</b><span>Subscription · "+esc(fmtDate(pay.at))+"</span></div>"+
       '<div class="acct-money-amt">'+naira(pay.amountNgn)+"</div></div>";
@@ -7553,6 +7683,8 @@ function showSchoolDetail(sc){
       ["Term",sc.term],
       ["People",String(sc.people||0)],
       ["Paid to FIOS-GRID",naira(sc.paidNgn||0)],
+      ["Payments",sc.paidCount?String(sc.paidCount):""],
+      ["Last payment",sc.lastPaidAt?fmtDate(sc.lastPaidAt):""],
       ["Access until",sub.expiry?fmtDate(sub.expiry):""],
       ["Joined",sc.createdAt?fmtDate(sc.createdAt):""],
     ])+
