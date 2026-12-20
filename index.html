@@ -1453,6 +1453,35 @@ function unlock(entry,remember,opts){
       try{ window.__fiosPersistNow(); }catch(err){}
     }
   }
+  /* Owner-corrected name/location: a remembered (quick-unlock) entry
+     can carry the old values. Re-read them from the server and
+     reapply the identity lock; a fresh sign-in entry already has
+     them. Offline or signed out keeps the remembered values. */
+  if(entry.account&&entry.schoolId&&entry.lockedIdentity&&
+     !entry.identityFresh&&
+     typeof window.__fiosRefreshAccountIdentity==="function"){
+    window.__fiosRefreshAccountIdentity(entry.schoolId)
+    .then(function(fresh){
+      if(!fresh||!fresh.name)return;
+      if(window.__fiosAccessEntry!==entry||
+         !window.__fiosAccessUnlocked)return;
+      if(entry.schoolName===fresh.name&&
+         (entry.schoolTown||"")===(fresh.town||""))return;
+      entry.label=fresh.name;
+      entry.schoolName=fresh.name;
+      entry.schoolTown=fresh.town||"";
+      try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(
+        {label:entry.label,expiry:entry.expiry,hash:entry.hash,
+         server:true,schoolName:entry.schoolName,
+         kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:false,
+         account:true,schoolId:entry.schoolId,
+         schoolTown:entry.schoolTown,lockedIdentity:true})); }catch(err){}
+      setAccessStatus();
+      if(typeof window.__fiosApplyAccountSchool==="function"){
+        try{ window.__fiosApplyAccountSchool(entry); }catch(err){}
+      }
+    }).catch(function(){});
+  }
   if(opts.promptSetup) maybeOfferQuickSetup();
 }
 /* Quick lock: keeps the remembered code and all work in place.
@@ -6912,7 +6941,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=19',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=20',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7356,6 +7385,20 @@ function enterAccount(){
     return showProprietor();
   });
 }
+/* Corrected name/location reach the proprietor without a fresh
+   sign-in: on a quick-unlock open the gate asks here, their schools
+   are re-read from the server (session refresh included), and the
+   current values go back for the identity lock to reapply. Offline
+   or signed out resolves null and the remembered values stay. */
+window.__fiosRefreshAccountIdentity=function(schoolId){
+  if(!session||!schoolId)return Promise.resolve(null);
+  return api("GET","/api/results/me").then(function(data){
+    me=data;
+    var sc=(data.schools||[]).find(function(x){
+      return String(x.id)===String(schoolId);});
+    return sc?{name:sc.name,town:sc.town||""}:null;
+  }).catch(function(){return null;});
+};
 function subscriptionPill(sub,suspended){
   if(suspended)return '<span class="acct-pill bad">Suspended</span>';
   if(!sub)return '<span class="acct-pill warn">No subscription</span>';
@@ -7440,7 +7483,7 @@ function openSchool(sc){
   closeAccount();
   if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
     label:sc.name,schoolName:sc.name,schoolTown:sc.town||"",
-    lockedIdentity:true,expiry:sub.expiry||null,
+    lockedIdentity:true,identityFresh:true,expiry:sub.expiry||null,
     kind:sub.status==="trial"?"trial":"active",
     hash:"account:"+sc.id,server:true,account:true,schoolId:sc.id,
     isTrial:sub.status==="trial"});
@@ -7811,6 +7854,7 @@ function showSchoolDetail(sc){
     '<div class="acct-actions">'+
     (!sc.legacy&&!sc.proprietors&&!sc.suspended
       ?'<button class="acct-primary wide" id="resendInviteBtn" type="button">Send proprietor invite</button>':"")+
+    '<button class="acct-ghost wide" id="correctIdentityBtn" type="button">Correct name / location</button>'+
     (sc.suspended
       ?'<button class="acct-primary wide" id="schoolReactivateBtn" type="button">Reactivate school</button>'
       :'<button class="acct-danger wide" id="schoolSuspendBtn" type="button">Suspend school</button>')+
@@ -7819,6 +7863,8 @@ function showSchoolDetail(sc){
     '<p class="acct-note">Suspending stops sign-in and the access code. '+
     "Saved work stays on their device.</p></div>");
   document.getElementById("detailBackBtn").addEventListener("click",renderOwner);
+  document.getElementById("correctIdentityBtn").addEventListener("click",
+    function(){showCorrectIdentity(sc);});
   var resend=document.getElementById("resendInviteBtn");
   if(resend)resend.addEventListener("click",function(){
     resend.disabled=true;resend.textContent="Creating invite…";
@@ -7847,6 +7893,44 @@ function showSchoolDetail(sc){
     .catch(function(err){
       reactivate.disabled=false;reactivate.textContent="Reactivate school";
       setError("detailError",err.message);});
+  });
+}
+/* Owner-only correction: the proprietor's name/location is read-only
+   ("Set by FIOS-GRID"), so this form is the one way it changes. The
+   server updates the school and its linked access code; the
+   proprietor sees the corrected values on next sign-in or open. */
+function showCorrectIdentity(sc){
+  openAccount('<div class="acct-card"><h2>Correct name / location</h2>'+
+    '<p class="acct-sub">They see this next sign-in.</p>'+
+    '<form id="correctIdentityForm" novalidate>'+
+    '<label>School name<input id="correctSchoolName" type="text" '+
+      'autocomplete="organization" value="'+esc(sc.name)+'"></label>'+
+    '<label>Town / city<input id="correctSchoolTown" type="text" '+
+      'value="'+esc(sc.town||"")+'" placeholder="e.g. Owerri"></label>'+
+    '<button class="acct-primary" id="correctSaveBtn" type="submit">Save correction</button>'+
+    '<p class="acct-error" id="correctError" role="alert"></p></form>'+
+    '<button class="acct-ghost" id="correctBackBtn" type="button">Back</button></div>');
+  document.getElementById("correctBackBtn").addEventListener("click",
+    function(){showSchoolDetail(sc);});
+  document.getElementById("correctIdentityForm")
+  .addEventListener("submit",function(e){
+    e.preventDefault();
+    var btn=document.getElementById("correctSaveBtn");
+    var name=document.getElementById("correctSchoolName").value.trim();
+    var town=document.getElementById("correctSchoolTown").value.trim();
+    if(!name){setError("correctError","Enter the school name.");return;}
+    btn.disabled=true;btn.textContent="Saving…";setError("correctError","");
+    api("POST","/api/results/owner/schools/"+encodeURIComponent(sc.id)+
+      "/correct-identity",{name:name,town:town})
+    .then(function(){return api("GET","/api/results/owner/dashboard");})
+    .then(function(data){
+      ownerData=data;
+      var fresh=ownerData.schools.find(function(x){return x.id===sc.id;});
+      if(fresh)showSchoolDetail(fresh);else renderOwner();
+    })
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Save correction";
+      setError("correctError",err.message);});
   });
 }
 function showPersonDetail(person){
