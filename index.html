@@ -769,7 +769,7 @@ html[data-theme="dark"] body.preview-open #previewOverlay{background:#0a1428}
 body.locked{overflow:hidden}
 body.locked .topbar,body.locked .wrap,body.locked #previewOverlay,
 body.locked #logoOverlay,body.locked #confirmOverlay,body.locked #fileOverlay,body.locked .toast,
-body.locked #printArea{display:none !important}
+body.locked #quickSetupOverlay,body.locked #printArea{display:none !important}
 body.locked #accessGate{display:flex;align-items:center;justify-content:center;
   min-height:100vh;min-height:100dvh;padding:22px 16px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   background:linear-gradient(150deg,var(--navy) 0%,#0a2f73 58%,var(--blue) 135%)}
@@ -798,7 +798,53 @@ html[data-theme="dark"] .gate-card h1{color:#fff}
 .gate-invite{margin:20px 0 0;color:var(--muted);font-size:.94rem}
 .gate-foot{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);
   color:var(--muted);font-size:.8rem;font-weight:700;letter-spacing:.05em}
-@media print{#accessGate{display:none !important}}
+.gate-quick{display:grid;gap:12px;margin-bottom:6px}
+.gate-quick[hidden]{display:none}
+.gate-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);
+  color:#fff;border-radius:12px;padding:15px 18px;font-size:1.12rem;font-weight:800;min-height:58px}
+.gate-primary:disabled{opacity:.7;cursor:not-allowed}
+.gate-pin-row{display:grid;gap:10px}
+#gatePinInput{width:100%;border:2px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:12px;padding:14px;font-size:1.3rem;font-weight:800;letter-spacing:.3em;
+  text-align:center;min-height:60px;box-sizing:border-box}
+#gatePinInput:focus{border-color:var(--blue);outline:3px solid var(--cyan);outline-offset:1px}
+.gate-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:700;font-size:.92rem;margin:16px 0 14px}
+.gate-or::before,.gate-or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.gate-note{margin:14px 0 0;color:var(--muted);font-size:.94rem;line-height:1.5}
+.gate-note[hidden]{display:none}
+/* Quick-unlock setup sheet shown after a normal access-code unlock */
+#quickSetupOverlay{position:fixed;inset:0;z-index:130;background:rgba(7,29,73,.55);
+  display:flex;align-items:center;justify-content:center;overflow:auto;padding:18px 14px}
+#quickSetupOverlay[hidden]{display:none}
+.quick-setup-card{background:var(--panel);color:var(--ink);border-radius:20px;max-width:440px;width:100%;
+  padding:28px 24px 22px;box-shadow:0 22px 55px rgba(0,0,0,.35);border-top:5px solid var(--blue)}
+.quick-setup-card h2{margin:0 0 10px;font-size:1.35rem}
+.quick-setup-card p{color:var(--muted);line-height:1.55;margin:0 0 16px}
+.quick-setup-actions{display:grid;gap:10px}
+.quick-setup-actions .btn{min-height:54px;font-size:1.05rem;border-radius:12px}
+.quick-setup-card label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px}
+.quick-setup-card input[type="password"]{display:block;width:100%;margin-top:6px;border:2px solid var(--line);
+  background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;font-size:1.2rem;
+  font-weight:800;letter-spacing:.3em;text-align:center;min-height:56px;box-sizing:border-box}
+.quick-setup-msg{font-weight:700;margin:12px 0 0 !important;color:var(--ink) !important}
+.quick-setup-msg:empty{display:none}
+/* Settings -> Access quick-unlock rows */
+.access-lock-note{color:var(--muted);line-height:1.55;margin:10px 0 4px}
+.access-lock-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;
+  border-top:1px solid var(--line);padding:14px 0}
+.access-lock-row .grow{flex:1 1 220px;min-width:0}
+.access-lock-row b{display:block;font-size:1.02rem}
+.access-lock-row span{color:var(--muted);font-size:.93rem;line-height:1.45}
+.access-lock-row .btn{min-height:48px;border-radius:12px;padding:10px 18px}
+.pin-set-form{border-top:1px solid var(--line);padding:14px 0 4px}
+.pin-set-form[hidden]{display:none}
+.pin-set-form label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px;max-width:320px}
+.pin-set-form input[type="password"]{display:block;width:100%;margin-top:6px;border:2px solid var(--line);
+  background:var(--panel);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:1.15rem;
+  font-weight:800;letter-spacing:.3em;text-align:center;min-height:54px;box-sizing:border-box}
+.access-lock-msg{font-weight:700;margin:10px 0 0}
+.access-lock-msg:empty{display:none}
+@media print{#accessGate,#quickSetupOverlay{display:none !important}}
 </style>
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -872,13 +918,25 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
   <form class="gate-card" id="accessForm" novalidate>
     <div class="gate-logo"><img id="gateLogo" alt="FIOS-GRID logo"></div>
     <h1 id="gateTitle">FIOS Results</h1>
-    <p class="gate-sub">Enter your access code to continue</p>
+    <p class="gate-sub" id="gateSub">Enter your access code to continue</p>
+    <div class="gate-quick" id="gateQuick" hidden>
+      <button class="gate-primary" id="gatePasskeyBtn" type="button" hidden>Unlock with fingerprint</button>
+      <div class="gate-pin-row" id="gatePinRow" hidden>
+        <label for="gatePinInput">PIN</label>
+        <input id="gatePinInput" type="password" inputmode="numeric" autocomplete="off"
+          autocorrect="off" spellcheck="false" maxlength="6" placeholder="••••" aria-describedby="accessError">
+        <button class="gate-primary" id="gatePinBtn" type="button">Unlock with PIN</button>
+      </div>
+      <p class="gate-note" id="gateQuickNote" style="margin:0">Your access code still works if fingerprint or PIN fails.</p>
+      <div class="gate-or" aria-hidden="true"><span>Or use your access code</span></div>
+    </div>
     <label for="accessCodeInput">Access code</label>
     <input id="accessCodeInput" type="text" autocomplete="off" autocapitalize="characters"
       autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-describedby="accessError">
     <button id="accessUnlockBtn" type="submit">Unlock</button>
     <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
     <p class="gate-wait" id="accessWait" aria-live="polite"></p>
+    <p class="gate-note" id="gateSetupNote" hidden>This app locks every time it opens. After you enter your code, you can add fingerprint or a PIN on this device so unlocking is quicker next time.</p>
     <p class="gate-invite">New school? Start a <b>free 90-day trial</b>. After the trial: ₦50,000/term flat (up to 300 students) or ₦500/student/term. Pay early and it extends from your trial end — no days lost. Pilot schools: free until 28 Feb 2027. Every trial/subscription includes a <b>14-day grace period</b> after expiry to renew.</p>
     <div class="gate-actions">
       <button class="gate-secondary" id="gateTrialBtn" type="button">Start free 90-day trial</button>
@@ -886,6 +944,31 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
     </div>
     <p class="gate-foot">Protected pilot access — FIOS-GRID</p>
   </form>
+</div>
+
+<!-- Quick-unlock setup: offered once after a normal access-code unlock
+     when this device has no fingerprint or PIN yet. -->
+<div id="quickSetupOverlay" role="dialog" aria-modal="true" aria-labelledby="quickSetupTitle" hidden>
+  <div class="quick-setup-card">
+    <h2 id="quickSetupTitle">Unlock quicker next time</h2>
+    <p>FIOS Results now locks every time it opens. Add fingerprint or a PIN on this device so you do not type your access code each time. Your access code still works if fingerprint or PIN fails.</p>
+    <div class="quick-setup-actions" id="quickSetupActions">
+      <button class="btn primary" id="setupPasskeyBtn" type="button">Add fingerprint</button>
+      <button class="btn" id="setupPinBtn" type="button">Set PIN</button>
+      <button class="btn" id="setupNotNowBtn" type="button">Not now</button>
+    </div>
+    <form id="setupPinForm" hidden novalidate>
+      <label>Choose a PIN (4 to 6 numbers)
+        <input id="setupPinInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+      <label>Enter the PIN again
+        <input id="setupPinInput2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+      <div class="quick-setup-actions">
+        <button class="btn primary" id="setupPinSaveBtn" type="submit">Save PIN</button>
+        <button class="btn" id="setupPinCancelBtn" type="button">Back</button>
+      </div>
+    </form>
+    <p class="quick-setup-msg" id="quickSetupMsg" role="status" aria-live="polite"></p>
+  </div>
 </div>
 <script>
 (function(){
@@ -903,6 +986,8 @@ var ACCESS_CODES=[
   {label:"Pilot School 5",expiry:"2027-02-28",hash:"75d905e753befee028d667ab53aa8e557a52fa84ad620ee28c3e0af852b11a6e"}
 ];
 var UNLOCK_KEY="fios-results-access-v1";
+var PASSKEY_KEY="fios-results-passkey-v1";
+var PIN_KEY="fios-results-pin-v1";
 var WRONG_MSG="That code is not correct. Check it and try again.";
 var EXPIRED_MSG="This access code has expired and its 14-day grace period has ended. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.";
 window.__fiosAccessUnlocked=false;
@@ -992,40 +1077,387 @@ function setAccessStatus(){
   var big=document.getElementById("accessStatusBig");
   if(big){ big.textContent=word; big.className="access-big status-"+colour; }
 }
-function unlock(entry,remember){
-  var wasUnlocked=!!window.__fiosAccessUnlocked;
+/* ---------- Quick unlock: fingerprint (passkey) or PIN ----------
+   The access code is entered once and remembered on this device, but
+   the app now locks every time it opens and after a while with no
+   use. Fingerprint or PIN unlocks quickly; the access code always
+   works as the fallback. Honest limit: this is a local device lock
+   only. Saved work stays on this device, there is no server passkey
+   check, and the lock stops casual opening — it does not protect
+   against someone with full access to the device or its browser
+   storage. The PIN is kept only as a salted SHA-256 hash, never as
+   plain numbers. */
+var rememberedEntry=null;   /* valid remembered code entry, still locked */
+var gateAppStarted=false;   /* app init runs once, however often we lock */
+var INACTIVITY_MS=10*60*1000;
+var PIN_MAX_TRIES=5;
+var lastActivityAt=0,inactivityTimer=null;
+
+function readJson(key){
+  try{ var v=JSON.parse(localStorage.getItem(key)); return v&&typeof v==="object"?v:null; }
+  catch(err){ return null; }
+}
+function passkeyRecord(){ var r=readJson(PASSKEY_KEY); return r&&r.credentialId?r:null; }
+function pinRecord(){ var r=readJson(PIN_KEY); return r&&r.salt&&r.hash?r:null; }
+function hasQuickCredential(){ return !!(passkeyRecord()||pinRecord()); }
+function passkeySupported(){
+  /* WebAuthn needs a real web address: the exported single file
+     (file://) and older browsers fall back to PIN and access code. */
+  return !!(window.PublicKeyCredential&&navigator.credentials&&
+    navigator.credentials.create&&navigator.credentials.get&&
+    window.isSecureContext&&/^https?:$/.test(window.location.protocol));
+}
+function randomBytes(n){
+  var b=new Uint8Array(n);
+  if(window.crypto&&crypto.getRandomValues) crypto.getRandomValues(b);
+  else for(var i=0;i<n;i++) b[i]=Math.floor(Math.random()*256);
+  return b;
+}
+function randomHex(n){
+  return Array.prototype.map.call(randomBytes(n),function(b){
+    return (b<16?"0":"")+b.toString(16); }).join("");
+}
+function b64url(buf){
+  var b=new Uint8Array(buf),str="";
+  for(var i=0;i<b.length;i++) str+=String.fromCharCode(b[i]);
+  return btoa(str).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlToBuf(text){
+  var str=String(text).replace(/-/g,"+").replace(/_/g,"/");
+  while(str.length%4) str+="=";
+  var raw=atob(str),b=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++) b[i]=raw.charCodeAt(i);
+  return b.buffer;
+}
+function setPinRecord(pin){
+  var salt=randomHex(16);
+  try{ localStorage.setItem(PIN_KEY,JSON.stringify(
+    {salt:salt,hash:sha256Sync(salt+":"+pin),attempts:0,disabled:false})); }
+  catch(err){ return false; }
+  return true;
+}
+function savePinRecord(rec){
+  try{ localStorage.setItem(PIN_KEY,JSON.stringify(rec)); }catch(err){}
+}
+function resetPinAttempts(){
+  var rec=pinRecord();
+  if(rec&&(rec.attempts||rec.disabled)){ rec.attempts=0; rec.disabled=false; savePinRecord(rec); }
+}
+function validPinFormat(pin){ return /^[0-9]{4,6}$/.test(pin); }
+
+function renderGate(){
+  var title=document.getElementById("gateTitle");
+  var sub=document.getElementById("gateSub");
+  var quick=document.getElementById("gateQuick");
+  var passBtn=document.getElementById("gatePasskeyBtn");
+  var pinRow=document.getElementById("gatePinRow");
+  var pinInput=document.getElementById("gatePinInput");
+  var quickNote=document.getElementById("gateQuickNote");
+  var setupNote=document.getElementById("gateSetupNote");
+  var hasPasskey=!!passkeyRecord();
+  var pin=pinRecord();
+  var pinUsable=!!(pin&&!pin.disabled);
+  var showQuick=!!(rememberedEntry&&(hasPasskey||pin));
+  if(title) title.textContent=rememberedEntry?"Welcome back":"FIOS Results";
+  if(sub) sub.textContent=rememberedEntry?"Unlock to continue":"Enter your access code to continue";
+  if(quick) quick.hidden=!showQuick;
+  if(passBtn) passBtn.hidden=!hasPasskey;
+  if(pinRow) pinRow.hidden=!pinUsable;
+  if(pinInput) pinInput.value="";
+  if(quickNote){
+    quickNote.textContent=(pin&&pin.disabled)
+      ?"PIN is off for now. Enter your access code to continue."
+      :"Your access code still works if fingerprint or PIN fails.";
+  }
+  if(setupNote) setupNote.hidden=hasQuickCredential();
+  refreshLockSettings();
+}
+function focusGate(){
+  var pinRow=document.getElementById("gatePinRow");
+  var pinInput=document.getElementById("gatePinInput");
+  var passBtn=document.getElementById("gatePasskeyBtn");
+  setTimeout(function(){
+    if(pinRow&&!pinRow.hidden&&pinInput) pinInput.focus();
+    else if(passBtn&&!passBtn.hidden&&rememberedEntry) passBtn.focus();
+    else input.focus();
+  },60);
+}
+function refreshLockSettings(){
+  var passStatus=document.getElementById("passkeyStatus");
+  if(!passStatus) return; /* Settings markup not parsed yet */
+  var hasPasskey=!!passkeyRecord();
+  var supported=passkeySupported();
+  var pin=pinRecord();
+  passStatus.textContent=hasPasskey?"Added on this device."
+    :supported?"Not added yet."
+    :"Not available on this device or browser. PIN and access code still work.";
+  var addBtn=document.getElementById("passkeyAddBtn");
+  var removeBtn=document.getElementById("passkeyRemoveBtn");
+  if(addBtn) addBtn.hidden=hasPasskey||!supported;
+  if(removeBtn){ removeBtn.hidden=!hasPasskey; disarmButton(removeBtn,"Remove fingerprint"); }
+  var pinStatus=document.getElementById("pinStatus");
+  if(pinStatus) pinStatus.textContent=!pin?"No PIN set yet."
+    :pin.disabled?"PIN is set, but it is off for now. Enter your access code once to turn it back on."
+    :"PIN is set on this device.";
+  var pinSetBtn=document.getElementById("pinSetBtn");
+  if(pinSetBtn) pinSetBtn.textContent=pin?"Change PIN":"Set PIN";
+  var pinRemoveBtn=document.getElementById("pinRemoveBtn");
+  if(pinRemoveBtn){ pinRemoveBtn.hidden=!pin; disarmButton(pinRemoveBtn,"Remove PIN"); }
+}
+function disarmButton(btn,label){
+  if(!btn) return;
+  btn.dataset.armed="";
+  btn.classList.remove("armed");
+  btn.textContent=label;
+}
+/* Two-tap confirm for removing fingerprint or PIN. */
+function armOrRun(btn,armedLabel,label,action){
+  if(btn.dataset.armed==="1"){ disarmButton(btn,label); action(); return; }
+  btn.dataset.armed="1";
+  btn.classList.add("armed");
+  btn.textContent=armedLabel;
+  setTimeout(function(){ if(btn.dataset.armed==="1") disarmButton(btn,label); },5000);
+}
+
+function startInactivityWatch(){
+  stopInactivityWatch();
+  lastActivityAt=Date.now();
+  inactivityTimer=setInterval(function(){
+    if(window.__fiosAccessUnlocked&&Date.now()-lastActivityAt>=INACTIVITY_MS)
+      window.__fiosQuickLock();
+  },30000);
+}
+function stopInactivityWatch(){
+  if(inactivityTimer){ clearInterval(inactivityTimer); inactivityTimer=null; }
+}
+function noteActivity(){
+  if(!window.__fiosAccessUnlocked) return;
+  var now=Date.now();
+  if(now-lastActivityAt>5000) lastActivityAt=now;
+}
+["pointerdown","keydown","touchstart","input","wheel"].forEach(function(name){
+  document.addEventListener(name,noteActivity,{passive:true});
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"&&window.__fiosAccessUnlocked&&
+     lastActivityAt&&Date.now()-lastActivityAt>=INACTIVITY_MS)
+    window.__fiosQuickLock();
+});
+
+function maybeOfferQuickSetup(){
+  if(hasQuickCredential()) return;
+  var overlay=document.getElementById("quickSetupOverlay");
+  if(!overlay) return;
+  var passBtn=document.getElementById("setupPasskeyBtn");
+  if(passBtn) passBtn.hidden=!passkeySupported();
+  var form=document.getElementById("setupPinForm");
+  if(form) form.hidden=true;
+  var actions=document.getElementById("quickSetupActions");
+  if(actions) actions.hidden=false;
+  var notNow=document.getElementById("setupNotNowBtn");
+  if(notNow) notNow.textContent="Not now";
+  var msg=document.getElementById("quickSetupMsg");
+  if(msg) msg.textContent="";
+  overlay.hidden=false;
+}
+function closeQuickSetup(){
+  var overlay=document.getElementById("quickSetupOverlay");
+  if(overlay) overlay.hidden=true;
+  ["setupPinInput","setupPinInput2"].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.value="";
+  });
+}
+function quickSetupDone(message){
+  var form=document.getElementById("setupPinForm");
+  if(form) form.hidden=true;
+  var actions=document.getElementById("quickSetupActions");
+  if(actions) actions.hidden=false;
+  var passBtn=document.getElementById("setupPasskeyBtn");
+  if(passBtn) passBtn.hidden=true;
+  var pinBtn=document.getElementById("setupPinBtn");
+  if(pinBtn) pinBtn.hidden=true;
+  var notNow=document.getElementById("setupNotNowBtn");
+  if(notNow) notNow.textContent="Done";
+  var msg=document.getElementById("quickSetupMsg");
+  if(msg) msg.textContent=message;
+  refreshLockSettings();
+}
+
+function addPasskey(){
+  if(!passkeySupported())
+    return Promise.reject(new Error("Fingerprint is not available on this device or browser. You can set a PIN instead."));
+  var entry=window.__fiosAccessEntry||rememberedEntry||{};
+  return navigator.credentials.create({publicKey:{
+    challenge:randomBytes(32),
+    rp:{name:"FIOS Results"},
+    user:{id:randomBytes(16),name:"fios-results",
+      displayName:entry.schoolName||"FIOS Results"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",
+      residentKey:"preferred",userVerification:"required"},
+    timeout:60000,attestation:"none"
+  }}).then(function(cred){
+    if(!cred) throw new Error("Fingerprint was not added. Try again, or set a PIN.");
+    try{ localStorage.setItem(PASSKEY_KEY,JSON.stringify(
+      {credentialId:b64url(cred.rawId),createdAt:new Date().toISOString()})); }
+    catch(err){ throw new Error("Fingerprint could not be saved on this device. You can set a PIN instead."); }
+    refreshLockSettings(); renderGate();
+    return true;
+  }).catch(function(err){
+    if(err&&err.message&&/Fingerprint/.test(err.message)) throw err;
+    throw new Error("Fingerprint was not added. Try again, or set a PIN.");
+  });
+}
+function checkRememberedForQuickUnlock(){
+  if(!rememberedEntry){
+    showError("Enter your access code to continue.");
+    return false;
+  }
+  if(isExpired(rememberedEntry)){
+    try{ localStorage.removeItem(UNLOCK_KEY); }catch(err){}
+    rememberedEntry=null;
+    renderGate();
+    showError(EXPIRED_MSG);
+    return false;
+  }
+  return true;
+}
+function unlockWithPasskey(){
+  var rec=passkeyRecord();
+  if(!rec||!checkRememberedForQuickUnlock()) return;
+  if(!passkeySupported()){
+    showError("Fingerprint is not available here. Use your PIN or access code.");
+    return;
+  }
+  var btn=document.getElementById("gatePasskeyBtn");
+  if(btn){ btn.disabled=true; btn.textContent="Checking fingerprint…"; }
+  navigator.credentials.get({publicKey:{
+    challenge:randomBytes(32),timeout:60000,userVerification:"required",
+    allowCredentials:[{type:"public-key",id:b64urlToBuf(rec.credentialId)}]
+  }}).then(function(cred){
+    if(btn){ btn.disabled=false; btn.textContent="Unlock with fingerprint"; }
+    if(cred&&b64url(cred.rawId)===rec.credentialId){
+      if(checkRememberedForQuickUnlock()) unlock(rememberedEntry,false,{});
+    }else{
+      showError("Fingerprint did not unlock. Use your PIN or access code.");
+    }
+  }).catch(function(){
+    if(btn){ btn.disabled=false; btn.textContent="Unlock with fingerprint"; }
+    showError("Fingerprint did not unlock. Use your PIN or access code.");
+  });
+}
+function unlockWithPin(){
+  var pinInput=document.getElementById("gatePinInput");
+  var pin=pinInput?pinInput.value.replace(/[^0-9]/g,""):"";
+  var rec=pinRecord();
+  if(!rec||!checkRememberedForQuickUnlock()) return;
+  if(rec.disabled){
+    renderGate();
+    showError("PIN is off for now. Enter your access code to continue.");
+    return;
+  }
+  if(!pin){ showError("Enter your PIN, or use your access code."); if(pinInput) pinInput.focus(); return; }
+  if(sha256Sync(rec.salt+":"+pin)===rec.hash){
+    resetPinAttempts();
+    unlock(rememberedEntry,false,{});
+    return;
+  }
+  rec.attempts=(rec.attempts||0)+1;
+  if(rec.attempts>=PIN_MAX_TRIES){
+    rec.disabled=true;
+    savePinRecord(rec);
+    renderGate();
+    showError("PIN is off for now. Enter your access code to continue.");
+  }else{
+    savePinRecord(rec);
+    showError("That PIN is not correct. Try again, or use your access code.");
+    if(pinInput){ pinInput.value=""; pinInput.focus(); }
+  }
+}
+
+function unlock(entry,remember,opts){
+  opts=opts||{};
   window.__fiosAccessEntry=entry;
   window.__fiosAccessUnlocked=true;
+  rememberedEntry=entry;
   if(remember){
     try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(
       {label:entry.label,expiry:entry.expiry,hash:entry.hash,
        server:!!entry.server,schoolName:entry.schoolName||"",
        kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot})); }catch(err){}
   }
+  if(opts.viaCode) resetPinAttempts();
   document.body.classList.remove("locked");
   document.body.classList.add("unlocked");
   showError(""); waitBox.textContent="";
+  var pinInput=document.getElementById("gatePinInput");
+  if(pinInput) pinInput.value="";
   setAccessStatus();
-  if(!wasUnlocked&&typeof window.__fiosStartApp==="function") window.__fiosStartApp();
+  refreshLockSettings();
+  startInactivityWatch();
+  if(!gateAppStarted&&typeof window.__fiosStartApp==="function"){
+    gateAppStarted=true;
+    window.__fiosStartApp();
+  }else if(gateAppStarted&&typeof window.__fiosPersistNow==="function"){
+    /* Back from a quick lock: work is still in memory, autosave resumes. */
+    try{ window.__fiosPersistNow(); }catch(err){}
+  }
+  if(opts.promptSetup) maybeOfferQuickSetup();
 }
-window.__fiosLockApp=function(){
-  /* Flush any pending autosave first so locking never loses an edit. */
+/* Quick lock: keeps the remembered code and all work in place.
+   Fingerprint, PIN or the access code unlocks again. */
+window.__fiosQuickLock=function(){
+  if(!window.__fiosAccessUnlocked) return;
+  /* Flush any pending autosave first so locking never loses an edit.
+     Autosave itself never writes while locked. */
   if(typeof window.__fiosPersistNow==="function"){
     try{ window.__fiosPersistNow(); }catch(err){}
   }
-  try{ localStorage.removeItem(UNLOCK_KEY); }catch(err){}
-  window.__fiosAccessEntry=null;
   window.__fiosAccessUnlocked=false;
+  stopInactivityWatch();
+  closeQuickSetup();
+  var sub=document.getElementById("subOverlay");
+  if(sub) sub.hidden=true;
   document.body.classList.remove("unlocked");
   document.body.classList.add("locked");
   input.value=""; showError(""); waitBox.textContent="";
+  renderGate();
   setAccessStatus();
   window.scrollTo(0,0);
-  setTimeout(function(){ input.focus(); },60);
+  focusGate();
+};
+/* Full lock: forget the access code on this device. Fingerprint and
+   PIN go with it, so the next person must enter a code and set up
+   their own quick unlock. Saved work stays untouched. */
+window.__fiosLockApp=function(){
+  if(typeof window.__fiosPersistNow==="function"){
+    try{ window.__fiosPersistNow(); }catch(err){}
+  }
+  try{
+    localStorage.removeItem(UNLOCK_KEY);
+    localStorage.removeItem(PASSKEY_KEY);
+    localStorage.removeItem(PIN_KEY);
+  }catch(err){}
+  rememberedEntry=null;
+  window.__fiosAccessEntry=null;
+  window.__fiosAccessUnlocked=false;
+  stopInactivityWatch();
+  closeQuickSetup();
+  var sub=document.getElementById("subOverlay");
+  if(sub) sub.hidden=true;
+  document.body.classList.remove("unlocked");
+  document.body.classList.add("locked");
+  input.value=""; showError(""); waitBox.textContent="";
+  renderGate();
+  setAccessStatus();
+  window.scrollTo(0,0);
+  focusGate();
 };
 
-/* Remembered unlock on this device: re-checked against the embedded
-   list and its expiry on every open. */
+/* Remembered access code on this device: re-checked against the
+   embedded list and its expiry on every open, but it never unlocks
+   by itself any more. Every fresh open starts locked and asks for
+   fingerprint, PIN or the access code. */
 var pendingMessage="";
 try{
   var raw=localStorage.getItem(UNLOCK_KEY);
@@ -1046,27 +1478,23 @@ try{
         localStorage.removeItem(UNLOCK_KEY);
         pendingMessage=EXPIRED_MSG;
       }else{
-        unlock(entry,false);
+        rememberedEntry=entry;
       }
     }else{
       localStorage.removeItem(UNLOCK_KEY);
     }
   }
 }catch(err){}
-if(!window.__fiosAccessUnlocked){
-  document.body.classList.add("locked");
-  if(pendingMessage) showError(pendingMessage);
-}
+document.body.classList.add("locked");
+renderGate();
+if(pendingMessage) showError(pendingMessage);
 /* Server-issued trial/paid code: re-check online in the background so a
    renewal made on another device updates this device's expiry. Only an
    explicit expired/suspended answer locks; being offline never does. */
-if(window.__fiosAccessUnlocked&&window.__fiosAccessEntry&&window.__fiosAccessEntry.server){
-  var rememberedHash=window.__fiosAccessEntry.hash;
-  /* The plaintext code is not stored; verify by hash is not offered by
-     the API, so expiry refresh happens next time the code is typed.
-     Cached expiry above remains the offline authority until then. */
-  void rememberedHash;
-}
+/* The plaintext code is not stored; verify by hash is not offered by
+   the API, so a server code's expiry refresh happens next time the
+   code is typed. The remembered expiry above remains the offline
+   authority until then, and quick unlock rechecks it every time. */
 
 /* SHA-256 via crypto.subtle where available (hosted page), with a
    built-in fallback so the exported single file also unlocks offline
@@ -1170,7 +1598,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
     if(entry&&!isExpired(entry)){
       checking=false;failures=0;input.value="";
       button.disabled=false; button.textContent="Unlock";
-      unlock(entry,true);
+      unlock(entry,true,{viaCode:true,promptSetup:true});
       return null;
     }
     if(entry&&isExpired(entry)){
@@ -1192,7 +1620,8 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
           expiry:data.expiry||null,hash:hash,server:true,
           schoolName:data.schoolName||"",
           isTrial:!!data.isTrial,isPilot:!!data.isPilot,
-          kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true);
+          kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
+          {viaCode:true,promptSetup:true});
       }else if(data&&data.reason==="expired"){
         failures++;
         showError(EXPIRED_MSG);
@@ -1227,14 +1656,149 @@ window.__fiosRememberAccess=function(info){
     unlock({label:info.label||(info.kind==="trial"?"90-day trial":"FIOS Results subscription"),
       expiry:info.expiry||null,hash:hash,server:true,
       schoolName:info.schoolName||"",kind:info.kind||"active",
-      isTrial:info.kind==="trial",isPilot:!!info.isPilot},true);
+      isTrial:info.kind==="trial",isPilot:!!info.isPilot},true,{viaCode:true});
     return true;
   }).catch(function(){return false;});
 };
 document.addEventListener("DOMContentLoaded",function(){
   setAccessStatus();
+  renderGate();
+  /* Gate quick unlock */
+  var gatePassBtn=document.getElementById("gatePasskeyBtn");
+  if(gatePassBtn) gatePassBtn.addEventListener("click",unlockWithPasskey);
+  var gatePinBtn=document.getElementById("gatePinBtn");
+  if(gatePinBtn) gatePinBtn.addEventListener("click",unlockWithPin);
+  var gatePinInput=document.getElementById("gatePinInput");
+  if(gatePinInput){
+    gatePinInput.addEventListener("input",function(){
+      gatePinInput.value=gatePinInput.value.replace(/[^0-9]/g,"").slice(0,6);
+    });
+    gatePinInput.addEventListener("keydown",function(e){
+      if(e.key==="Enter"){ e.preventDefault(); unlockWithPin(); }
+    });
+  }
+  /* Setup sheet */
+  var setupPassBtn=document.getElementById("setupPasskeyBtn");
+  if(setupPassBtn) setupPassBtn.addEventListener("click",function(){
+    setupPassBtn.disabled=true;
+    setupPassBtn.textContent="Waiting for fingerprint…";
+    addPasskey().then(function(){
+      setupPassBtn.disabled=false;
+      setupPassBtn.textContent="Add fingerprint";
+      quickSetupDone("Fingerprint added. Next time, unlock with your fingerprint. Your access code still works if fingerprint fails.");
+    }).catch(function(err){
+      setupPassBtn.disabled=false;
+      setupPassBtn.textContent="Add fingerprint";
+      var msg=document.getElementById("quickSetupMsg");
+      if(msg) msg.textContent=err.message;
+    });
+  });
+  var setupPinBtn=document.getElementById("setupPinBtn");
+  if(setupPinBtn) setupPinBtn.addEventListener("click",function(){
+    document.getElementById("quickSetupActions").hidden=true;
+    document.getElementById("setupPinForm").hidden=false;
+    var msg=document.getElementById("quickSetupMsg");
+    if(msg) msg.textContent="";
+    document.getElementById("setupPinInput").focus();
+  });
+  var setupPinCancel=document.getElementById("setupPinCancelBtn");
+  if(setupPinCancel) setupPinCancel.addEventListener("click",function(){
+    document.getElementById("setupPinForm").hidden=true;
+    document.getElementById("quickSetupActions").hidden=false;
+    document.getElementById("setupPinInput").value="";
+    document.getElementById("setupPinInput2").value="";
+  });
+  ["setupPinInput","setupPinInput2","settingsPinInput","settingsPinInput2"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.addEventListener("input",function(){
+      el.value=el.value.replace(/[^0-9]/g,"").slice(0,6);
+    });
+  });
+  var setupPinForm=document.getElementById("setupPinForm");
+  if(setupPinForm) setupPinForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var pin=document.getElementById("setupPinInput").value;
+    var pin2=document.getElementById("setupPinInput2").value;
+    var msg=document.getElementById("quickSetupMsg");
+    if(!validPinFormat(pin)){ msg.textContent="Choose a PIN with 4 to 6 numbers."; return; }
+    if(pin!==pin2){ msg.textContent="The two PINs do not match. Enter them again."; return; }
+    if(!setPinRecord(pin)){ msg.textContent="PIN could not be saved on this device."; return; }
+    document.getElementById("setupPinInput").value="";
+    document.getElementById("setupPinInput2").value="";
+    renderGate();
+    quickSetupDone("PIN saved. Next time, unlock with your PIN. Your access code still works if you forget the PIN.");
+  });
+  var setupNotNow=document.getElementById("setupNotNowBtn");
+  if(setupNotNow) setupNotNow.addEventListener("click",closeQuickSetup);
+  var setupOverlay=document.getElementById("quickSetupOverlay");
+  if(setupOverlay) setupOverlay.addEventListener("click",function(e){
+    if(e.target===setupOverlay) closeQuickSetup();
+  });
+  /* Settings -> Access */
+  var lockNowBtn=document.getElementById("lockNowBtn");
+  if(lockNowBtn) lockNowBtn.addEventListener("click",function(){ window.__fiosQuickLock(); });
   var lockBtn=document.getElementById("lockAppBtn");
   if(lockBtn) lockBtn.addEventListener("click",function(){ window.__fiosLockApp(); });
+  var passAddBtn=document.getElementById("passkeyAddBtn");
+  if(passAddBtn) passAddBtn.addEventListener("click",function(){
+    var msg=document.getElementById("accessLockMsg");
+    passAddBtn.disabled=true;
+    passAddBtn.textContent="Waiting for fingerprint…";
+    addPasskey().then(function(){
+      passAddBtn.disabled=false;
+      passAddBtn.textContent="Add fingerprint";
+      if(msg) msg.textContent="Fingerprint added on this device.";
+    }).catch(function(err){
+      passAddBtn.disabled=false;
+      passAddBtn.textContent="Add fingerprint";
+      if(msg) msg.textContent=err.message;
+    });
+  });
+  var passRemoveBtn=document.getElementById("passkeyRemoveBtn");
+  if(passRemoveBtn) passRemoveBtn.addEventListener("click",function(){
+    armOrRun(passRemoveBtn,"Tap again to remove fingerprint","Remove fingerprint",function(){
+      try{ localStorage.removeItem(PASSKEY_KEY); }catch(err){}
+      renderGate();
+      var msg=document.getElementById("accessLockMsg");
+      if(msg) msg.textContent="Fingerprint removed from this device. Your PIN and access code still work.";
+    });
+  });
+  var pinSetBtn=document.getElementById("pinSetBtn");
+  if(pinSetBtn) pinSetBtn.addEventListener("click",function(){
+    var form=document.getElementById("pinSetForm");
+    form.hidden=!form.hidden;
+    if(!form.hidden) document.getElementById("settingsPinInput").focus();
+  });
+  var pinCancelBtn=document.getElementById("pinCancelBtn");
+  if(pinCancelBtn) pinCancelBtn.addEventListener("click",function(){
+    document.getElementById("pinSetForm").hidden=true;
+    document.getElementById("settingsPinInput").value="";
+    document.getElementById("settingsPinInput2").value="";
+  });
+  var pinSetForm=document.getElementById("pinSetForm");
+  if(pinSetForm) pinSetForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var pin=document.getElementById("settingsPinInput").value;
+    var pin2=document.getElementById("settingsPinInput2").value;
+    var msg=document.getElementById("accessLockMsg");
+    if(!validPinFormat(pin)){ msg.textContent="Choose a PIN with 4 to 6 numbers."; return; }
+    if(pin!==pin2){ msg.textContent="The two PINs do not match. Enter them again."; return; }
+    if(!setPinRecord(pin)){ msg.textContent="PIN could not be saved on this device."; return; }
+    document.getElementById("settingsPinInput").value="";
+    document.getElementById("settingsPinInput2").value="";
+    pinSetForm.hidden=true;
+    renderGate();
+    msg.textContent="PIN saved on this device.";
+  });
+  var pinRemoveBtn=document.getElementById("pinRemoveBtn");
+  if(pinRemoveBtn) pinRemoveBtn.addEventListener("click",function(){
+    armOrRun(pinRemoveBtn,"Tap again to remove PIN","Remove PIN",function(){
+      try{ localStorage.removeItem(PIN_KEY); }catch(err){}
+      renderGate();
+      var msg=document.getElementById("accessLockMsg");
+      if(msg) msg.textContent="PIN removed from this device. Your fingerprint and access code still work.";
+    });
+  });
   var gateTrial=document.getElementById("gateTrialBtn");
   if(gateTrial) gateTrial.addEventListener("click",function(){
     if(window.__fiosOpenSubscribe) window.__fiosOpenSubscribe("trial"); });
@@ -1245,7 +1809,7 @@ document.addEventListener("DOMContentLoaded",function(){
   var subBtn=document.getElementById("subscribeBtn");
   if(subBtn) subBtn.addEventListener("click",function(){
     if(window.__fiosOpenSubscribe) window.__fiosOpenSubscribe("pay"); });
-  if(!window.__fiosAccessUnlocked) setTimeout(function(){ input.focus(); },80);
+  if(!window.__fiosAccessUnlocked) focusGate();
 });
 })();
 </script>
@@ -1752,11 +2316,34 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <h2>Access</h2>
       <p class="access-big" id="accessStatusBig">Locked</p>
       <p class="sub access-detail" id="accessStatusText">Access: locked</p>
-      <div class="toolbar" style="margin:0">
-        <button class="btn primary" id="subscribeBtn" type="button">Pay subscription / Renew</button>
-        <button class="btn" id="lockAppBtn" type="button">Lock app</button>
-        <span class="hint">Locking returns to the access-code screen. Your schools, classes and results stay saved on this device, untouched.</span>
+      <p class="access-lock-note">This app locks every time it opens and after a while with no use. Add fingerprint or a PIN on this device to unlock quickly. Fingerprint stays on this device, and your access code still works if fingerprint or PIN fails.</p>
+      <div class="access-lock-row">
+        <div class="grow"><b>Fingerprint</b><span id="passkeyStatus">Not added yet.</span></div>
+        <button class="btn" id="passkeyAddBtn" type="button">Add fingerprint</button>
+        <button class="btn danger-ghost" id="passkeyRemoveBtn" type="button" hidden>Remove fingerprint</button>
       </div>
+      <div class="access-lock-row">
+        <div class="grow"><b>PIN</b><span id="pinStatus">No PIN set yet.</span></div>
+        <button class="btn" id="pinSetBtn" type="button">Set PIN</button>
+        <button class="btn danger-ghost" id="pinRemoveBtn" type="button" hidden>Remove PIN</button>
+      </div>
+      <form class="pin-set-form" id="pinSetForm" hidden novalidate>
+        <label>Choose a PIN (4 to 6 numbers)
+          <input id="settingsPinInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+        <label>Enter the PIN again
+          <input id="settingsPinInput2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+        <div class="toolbar" style="margin:0">
+          <button class="btn primary" id="pinSaveBtn" type="submit">Save PIN</button>
+          <button class="btn" id="pinCancelBtn" type="button">Cancel</button>
+        </div>
+      </form>
+      <p class="access-lock-msg" id="accessLockMsg" role="status" aria-live="polite"></p>
+      <div class="toolbar" style="margin:14px 0 0">
+        <button class="btn primary" id="subscribeBtn" type="button">Pay subscription / Renew</button>
+        <button class="btn" id="lockNowBtn" type="button">Lock now</button>
+        <button class="btn" id="lockAppBtn" type="button">Forget access code on this device</button>
+      </div>
+      <p class="access-lock-note">Lock now keeps your access code remembered on this device, so fingerprint, PIN or the code unlocks again. Forgetting the access code also removes fingerprint and PIN from this device, so the next open needs the code typed again. Either way, your schools, classes and results stay saved on this device, untouched.</p>
     </div>
 
     <div class="panel danger-zone">
