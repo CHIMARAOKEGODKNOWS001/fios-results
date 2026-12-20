@@ -773,23 +773,24 @@ body.locked #quickSetupOverlay,body.locked #printArea{display:none !important}
 body.locked #accessGate{display:flex;align-items:center;justify-content:center;
   min-height:100vh;min-height:100dvh;padding:22px 16px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   background:linear-gradient(150deg,var(--navy) 0%,#0a2f73 58%,var(--blue) 135%)}
-.gate-card{background:var(--panel);color:var(--ink);border-radius:28px;max-width:430px;width:100%;
-  padding:36px 28px 26px;text-align:center;box-shadow:0 24px 60px rgba(7,29,73,.16),0 2px 8px rgba(7,29,73,.06);
-  border:1px solid var(--line)}
-.gate-logo{width:84px;height:84px;margin:0 auto 16px;border-radius:22px;background:#fff;
-  border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:5px}
+.gate-card{background:var(--panel);color:var(--ink);border-radius:28px;max-width:420px;width:100%;
+  padding:32px 26px 22px;text-align:center;box-shadow:0 24px 60px rgba(7,29,73,.16),0 2px 8px rgba(7,29,73,.06);
+  border:1px solid var(--line);box-sizing:border-box}
+.gate-logo{width:68px;height:68px;margin:0 auto 14px;border-radius:18px;background:#fff;
+  border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:5px;box-sizing:border-box}
 .gate-logo img{width:100%;height:100%;object-fit:contain;display:block}
 .gate-card h1{margin:0;font-size:1.75rem;line-height:1.15;letter-spacing:-.02em;color:var(--navy)}
 html[data-theme="dark"] .gate-card h1{color:#fff}
-.gate-card .gate-sub{margin:8px 0 24px;color:var(--muted);font-size:1rem}
+.gate-card .gate-sub{margin:6px 0 22px;color:var(--muted);font-size:1rem}
 .gate-card label{display:block;text-align:left;font-weight:800;font-size:.9rem;margin-bottom:7px}
-#accessCodeInput{width:100%;border:2px solid var(--line);background:var(--panel);border-radius:12px;
-  padding:15px 14px;font-size:1.3rem;font-weight:800;letter-spacing:.14em;text-align:center;
+#accessCodeInput{width:100%;border:2px solid var(--line);background:var(--panel);border-radius:14px;
+  padding:15px 14px;font-size:1.25rem;font-weight:800;letter-spacing:.14em;text-align:center;
   text-transform:uppercase;min-height:62px}
 #accessCodeInput:focus{border-color:var(--blue);outline:3px solid var(--cyan);outline-offset:1px}
 #accessCodeInput:disabled{opacity:.7}
-#accessUnlockBtn{width:100%;margin-top:14px;background:var(--panel);border:1.5px solid var(--line);
-  color:var(--ink);border-radius:14px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:56px}
+#accessUnlockBtn{width:100%;margin-top:2px;background:var(--blue);border:1.5px solid var(--blue);
+  color:#fff;border-radius:14px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:56px;
+  box-shadow:0 10px 24px rgba(7,87,232,.25);cursor:pointer}
 #accessUnlockBtn:disabled{opacity:.7;cursor:not-allowed}
 .gate-error{display:none;margin:14px 0 0;background:var(--danger-bg);color:var(--danger);
   border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:800}
@@ -812,6 +813,35 @@ html[data-theme="dark"] .gate-card h1{color:#fff}
 .gate-or::before,.gate-or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .gate-note{margin:14px 0 0;color:var(--muted);font-size:.94rem;line-height:1.5}
 .gate-note[hidden]{display:none}
+/* Sign-in tabs: Email or Access code, nothing else on the front. */
+.gate-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--auto);
+  border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 20px}
+.gate-tab{border:0;background:transparent;color:var(--muted);border-radius:10px;
+  padding:11px 8px;font-size:.98rem;font-weight:800;min-height:46px;cursor:pointer;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.gate-tab.active{background:var(--panel);color:var(--blue);box-shadow:0 2px 8px rgba(7,29,73,.12)}
+html[data-theme="dark"] .gate-tab.active{color:#7db3ff}
+.gate-panel[hidden]{display:none}
+.gate-field{margin:0 0 14px;text-align:left}
+.gate-field label{margin-bottom:6px}
+.gate-input{width:100%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:14px;padding:14px 15px;font-size:1.02rem;min-height:56px;box-sizing:border-box}
+.gate-input:focus{border-color:var(--blue);outline:3px solid rgba(40,171,227,.35);outline-offset:0}
+.gate-pass{position:relative}
+.gate-pass .gate-input{padding-right:74px}
+.gate-show{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;
+  background:transparent;color:var(--blue);font-weight:800;font-size:.92rem;
+  padding:10px 12px;min-height:44px;cursor:pointer}
+html[data-theme="dark"] .gate-show{color:#7db3ff}
+.gate-links{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:18px}
+.gate-link{border:0;background:transparent;color:var(--muted);font-weight:700;
+  font-size:.94rem;padding:10px 8px;min-height:44px;cursor:pointer}
+.gate-link:active{color:var(--blue)}
+.gate-dot{color:var(--muted)}
+.gate-quick{margin-top:14px}
+.gate-quick .gate-primary{background:var(--panel);color:var(--blue);border-color:var(--line);box-shadow:none}
+html[data-theme="dark"] .gate-quick .gate-primary{color:#7db3ff}
+@media (max-width:380px){.gate-card{padding:28px 20px 20px}}
 /* Quick-unlock setup sheet shown after a normal access-code unlock */
 #quickSetupOverlay{position:fixed;inset:0;z-index:130;background:rgba(7,29,73,.55);
   display:flex;align-items:center;justify-content:center;overflow:auto;padding:18px 14px}
@@ -916,10 +946,41 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
      below runs before the app markup is parsed, so a locked device
      never flashes the app; saved data is only loaded after unlock. -->
 <div id="accessGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
-  <form class="gate-card" id="accessForm" novalidate>
+  <div class="gate-card">
     <div class="gate-logo"><img id="gateLogo" alt="FIOS-GRID logo"></div>
     <h1 id="gateTitle">FIOS Results</h1>
-    <p class="gate-sub" id="gateSub">Sign in to continue</p>
+    <p class="gate-sub" id="gateSub">Sign in</p>
+    <div class="gate-tabs" role="tablist" aria-label="Sign in">
+      <button class="gate-tab active" id="gateTabEmail" type="button" role="tab" aria-selected="true" aria-controls="gatePanelEmail">Email</button>
+      <button class="gate-tab" id="gateTabCode" type="button" role="tab" aria-selected="false" aria-controls="accessForm">Access code</button>
+    </div>
+    <form class="gate-panel" id="gatePanelEmail" novalidate>
+      <div class="gate-field">
+        <label for="gateEmail">Email</label>
+        <input class="gate-input" id="gateEmail" type="email" autocomplete="email"
+          autocorrect="off" spellcheck="false" placeholder="you@example.com">
+      </div>
+      <div class="gate-field">
+        <label for="gatePassword">Password</label>
+        <div class="gate-pass">
+          <input class="gate-input" id="gatePassword" type="password"
+            autocomplete="current-password" placeholder="Your password">
+          <button class="gate-show" id="gateShowPass" type="button" aria-label="Show password">Show</button>
+        </div>
+      </div>
+      <button class="gate-primary" id="gateSignInBtn" type="submit">Sign in</button>
+      <p class="gate-error" id="gateEmailError" role="alert" aria-live="polite"></p>
+    </form>
+    <form class="gate-panel" id="accessForm" novalidate hidden>
+      <div class="gate-field">
+        <label for="accessCodeInput">Access code</label>
+        <input id="accessCodeInput" type="text" autocomplete="off" autocapitalize="characters"
+          autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-describedby="accessError">
+      </div>
+      <button id="accessUnlockBtn" type="submit">Continue</button>
+      <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
+      <p class="gate-wait" id="accessWait" aria-live="polite"></p>
+    </form>
     <div class="gate-quick" id="gateQuick" hidden>
       <button class="gate-primary" id="gatePasskeyBtn" type="button" hidden>Unlock with fingerprint</button>
       <div class="gate-pin-row" id="gatePinRow" hidden>
@@ -929,18 +990,13 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
         <button class="gate-primary" id="gatePinBtn" type="button">Unlock with PIN</button>
       </div>
     </div>
-    <label for="accessCodeInput">Access code</label>
-    <input id="accessCodeInput" type="text" autocomplete="off" autocapitalize="characters"
-      autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-describedby="accessError">
-    <button id="accessUnlockBtn" type="submit">Continue</button>
-    <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
-    <p class="gate-wait" id="accessWait" aria-live="polite"></p>
-    <div class="gate-actions">
-      <button class="gate-secondary" id="gateTrialBtn" type="button">New school</button>
-      <button class="gate-secondary" id="gatePayBtn" type="button">Pay or renew</button>
+    <div class="gate-links">
+      <button class="gate-link" id="gateTrialBtn" type="button">New school</button>
+      <span class="gate-dot" aria-hidden="true">·</span>
+      <button class="gate-link" id="gatePayBtn" type="button">Pay or renew</button>
     </div>
     <p class="gate-foot">FIOS-GRID</p>
-  </form>
+  </div>
 </div>
 
 <!-- Quick-unlock setup: offered once after a normal access-code unlock
@@ -1153,8 +1209,8 @@ function renderGate(){
   var pin=pinRecord();
   var pinUsable=!!(pin&&!pin.disabled);
   var showQuick=!!(rememberedEntry&&(hasPasskey||pin));
-  if(title) title.textContent=rememberedEntry?"Welcome back":"FIOS Results";
-  if(sub) sub.textContent="Sign in to continue";
+  if(title) title.textContent="FIOS Results";
+  if(sub) sub.textContent="Sign in";
   if(quick) quick.hidden=!showQuick;
   if(passBtn) passBtn.hidden=!hasPasskey;
   if(pinRow) pinRow.hidden=!pinUsable;
@@ -1166,10 +1222,7 @@ function focusGate(){
   var pinInput=document.getElementById("gatePinInput");
   var passBtn=document.getElementById("gatePasskeyBtn");
   setTimeout(function(){
-    var signInBtn=document.getElementById("gateSignInBtn")||
-      document.getElementById("gateContinueBtn");
     if(passBtn&&!passBtn.hidden&&rememberedEntry) passBtn.focus();
-    else if(signInBtn) signInBtn.focus();
     else if(pinRow&&!pinRow.hidden&&pinInput) pinInput.focus();
   },60);
 }
@@ -1646,7 +1699,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
     showError(WRONG_MSG);
   });
 });
-/* Account sign-in (owner/proprietor) unlocks the same way a code does.
+/* Account sign-in unlocks the same way a code does.
    The entry carries the school and its subscription expiry, so the
    header status, grace rules and quick unlock all keep working. */
 window.__fiosAccountUnlock=function(entry){
@@ -6804,7 +6857,15 @@ if(window.FIOS_BRAND_LOGO)footer.querySelector('img').src=window.FIOS_BRAND_LOGO
 document.body.appendChild(footer);
 /* Service worker: hosted copy only; harmless in the single file. */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
-  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+  var hadController=!!navigator.serviceWorker.controller;
+  var reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(hadController&&!reloaded){reloaded=true;location.reload();}
+  });
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'})
+      .then(function(reg){return reg.update();}).catch(function(){});
+  });
 }
 })();
 </script>
@@ -7074,31 +7135,55 @@ function setError(id,msg){var el=document.getElementById(id);
   if(el){el.textContent=msg||"";el.classList.toggle("show",!!msg);}}
 
 
-/* ---------- Gate entry: sign in sits above the access code ---------- */
+/* ---------- Gate entry: Email tab or Access code tab ---------- */
+var gateWired=false;
+function switchGateTab(which){
+  var email=which!=="code";
+  var tabE=document.getElementById("gateTabEmail");
+  var tabC=document.getElementById("gateTabCode");
+  var panelE=document.getElementById("gatePanelEmail");
+  var panelC=document.getElementById("accessForm");
+  if(tabE){tabE.classList.toggle("active",email);tabE.setAttribute("aria-selected",email?"true":"false");}
+  if(tabC){tabC.classList.toggle("active",!email);tabC.setAttribute("aria-selected",email?"false":"true");}
+  if(panelE)panelE.hidden=!email;
+  if(panelC)panelC.hidden=email;
+}
 function renderGateAccount(){
-  var form=document.getElementById("accessForm");
-  if(!form)return;
-  var box=document.getElementById("gateAccountBox");
-  if(!box){
-    box=document.createElement("div");
-    box.id="gateAccountBox";box.className="gate-signin";
-    var anchor=document.getElementById("gateQuick");
-    form.insertBefore(box,anchor||null);
-  }
   var email=session&&session.user&&session.user.email;
-  box.innerHTML=(email
-    ?'<button class="gate-primary" id="gateContinueBtn" type="button">Continue as '+esc(email)+"</button>"
-    :'<button class="gate-primary" id="gateSignInBtn" type="button">Sign in</button>')+
-    '<div class="gate-or" aria-hidden="true"><span>or</span></div>';
-  var signIn=document.getElementById("gateSignInBtn");
-  if(signIn)signIn.addEventListener("click",function(){showSignIn();});
-  var cont=document.getElementById("gateContinueBtn");
-  if(cont)cont.addEventListener("click",function(){
-    cont.disabled=true;cont.textContent="Opening…";
-    enterAccount().catch(function(err){
-      cont.disabled=false;renderGateAccount();showSignIn(err.message);});
-  });
-  /* Settings → Access account button */
+  var emailInput=document.getElementById("gateEmail");
+  if(emailInput&&email&&!emailInput.value)emailInput.value=email;
+  if(!gateWired){
+    gateWired=true;
+    var tabE=document.getElementById("gateTabEmail");
+    var tabC=document.getElementById("gateTabCode");
+    if(tabE)tabE.addEventListener("click",function(){switchGateTab("email");});
+    if(tabC)tabC.addEventListener("click",function(){switchGateTab("code");});
+    var show=document.getElementById("gateShowPass");
+    if(show)show.addEventListener("click",function(){
+      var pw=document.getElementById("gatePassword");
+      if(!pw)return;
+      var reveal=pw.type==="password";
+      pw.type=reveal?"text":"password";
+      show.textContent=reveal?"Hide":"Show";
+      show.setAttribute("aria-label",reveal?"Hide password":"Show password");
+      pw.focus();
+    });
+    var form=document.getElementById("gatePanelEmail");
+    if(form)form.addEventListener("submit",function(e){
+      e.preventDefault();
+      var btn=document.getElementById("gateSignInBtn");
+      var em=document.getElementById("gateEmail").value.trim();
+      var pw=document.getElementById("gatePassword").value;
+      if(!em||!pw){setError("gateEmailError","Enter your email and password.");return;}
+      btn.disabled=true;btn.textContent="Signing in\u2026";setError("gateEmailError","");
+      authRequest("/auth/v1/token?grant_type=password",{email:em,password:pw})
+      .then(function(){return enterAccount();})
+      .catch(function(err){
+        btn.disabled=false;btn.textContent="Sign in";
+        setError("gateEmailError",err.message);});
+    });
+  }
+  /* Settings account button */
   var toolbar=document.querySelector("#subscribeBtn");
   if(toolbar&&toolbar.parentNode&&!document.getElementById("accountBtn")){
     var btn=document.createElement("button");
