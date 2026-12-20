@@ -1042,7 +1042,7 @@ var UNLOCK_KEY="fios-results-access-v1";
 var PASSKEY_KEY="fios-results-passkey-v1";
 var PIN_KEY="fios-results-pin-v1";
 var WRONG_MSG="That code is not correct. Check it and try again.";
-var EXPIRED_MSG="This access code has expired and its 14-day grace period has ended. Tap Pay subscription below and enter this same code to renew — your saved work stays on this device.";
+var EXPIRED_MSG="Access has ended. Tap Pay or renew. Your saved work stays.";
 window.__fiosAccessUnlocked=false;
 window.__fiosAccessEntry=null;
 var input=document.getElementById("accessCodeInput");
@@ -1117,8 +1117,8 @@ function setAccessStatus(){
       :" · access until "+fmtDate(entry.expiry)+
       (daysLeft!==null?" ("+daysLeft+" day"+(daysLeft===1?"":"s")+" left)":""))
       :" · no expiry")+
-    (grace?" — please subscribe now: paying during grace extends from your original expiry, so no free days are gained and none are lost. After grace ends the app locks until payment."
-      :(entry.expiry&&daysLeft!==null&&daysLeft<=14&&daysLeft>=0?" — renew soon: tap Pay subscription, paying early extends from expiry, no days lost. A 14-day grace period follows expiry.":""));
+    (grace?" — please pay to continue."
+      :(entry.expiry&&daysLeft!==null&&daysLeft<=14&&daysLeft>=0?" — renew soon.":""));
   var el=document.getElementById("accessStatusText");
   if(el) el.textContent=detail;
   var pill=document.getElementById("accessPill");
@@ -1880,46 +1880,42 @@ document.addEventListener("DOMContentLoaded",function(){
 <div id="subOverlay" role="dialog" aria-modal="true" aria-labelledby="subTitle" hidden>
   <div class="sub-card">
     <button class="sub-close" id="subCloseBtn" type="button" aria-label="Close">✕</button>
-    <h2 id="subTitle">FIOS Results subscription</h2>
-    <p class="sub-rule"><b>Free 90-day trial</b> for new schools. After the trial:
-      <b>₦50,000 per term</b> flat (up to 300 students) or <b>₦500 per student per term</b>.
-      Pay early and your access extends from your trial end — <b>no days lost</b>.
-      Pilot schools keep free access until <b>28 Feb 2027</b>. After any trial/subscription expiry there is a <b>14-day grace period</b> to renew — access continues with a “Grace period” warning, then locks until payment. Paying during grace extends from your original expiry, so no free days are gained.</p>
+    <h2 id="subTitle">Subscription</h2>
 
     <div class="sub-tabs" role="tablist">
-      <button type="button" id="subTabTrial" class="sub-tab active">Start free trial</button>
-      <button type="button" id="subTabPay" class="sub-tab">Pay subscription</button>
+      <button type="button" id="subTabTrial" class="sub-tab active">Free trial</button>
+      <button type="button" id="subTabPay" class="sub-tab">Pay</button>
     </div>
 
     <form id="trialForm" novalidate>
       <label>School name<input id="trialSchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
       <label>Town / city<input id="trialTown" type="text" autocomplete="address-level2" placeholder="e.g. Owerri"></label>
       <label>Email<input id="trialEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
-      <button class="sub-primary" id="trialBtn" type="submit">Start my free 90-day trial</button>
-      <p class="sub-note">One free 90-day trial per school branch. If your school has branches, include the branch in the school name (e.g. “Sunrise Academy, Ikenegbu”) — each branch trials and subscribes separately. Your access code appears here — save it safely.</p>
+      <button class="sub-primary" id="trialBtn" type="submit">Start free trial</button>
+      <p class="sub-note">One trial per school branch.</p>
     </form>
 
     <form id="payForm" hidden novalidate>
       <label>School name<input id="paySchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
       <label>Email<input id="payEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
       <fieldset class="sub-plans">
-        <legend>Choose price (per term)</legend>
+        <legend>Price per term</legend>
         <label class="sub-plan"><input type="radio" name="payPlan" value="flat" checked>
-          <span><b>Flat ₦50,000 / term</b><small>Up to 300 students</small></span></label>
+          <span><b>₦50,000</b><small>Flat · Up to 300 students</small></span></label>
         <label class="sub-plan"><input type="radio" name="payPlan" value="per_student">
-          <span><b>₦500 / student / term</b><small>For smaller or larger schools</small></span></label>
+          <span><b>₦500</b><small>Per student</small></span></label>
       </fieldset>
       <label>Number of students<input id="payStudents" type="number" min="1" max="20000" inputmode="numeric" placeholder="e.g. 250"></label>
-      <label>Your current access code <span class="sub-optional">(trial or pilot code — leave blank if you have none)</span>
+      <label>Access code <span class="sub-optional">Optional</span>
         <input id="payExistingCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="FIOS-XXXX-XXXX"></label>
-      <p class="sub-total" id="payTotal">Total: ₦50,000 for one term</p>
-      <button class="sub-primary" id="payBtn" type="submit">Pay by transfer, card or USSD</button>
-      <p class="sub-note">Payment goes to FIOS-GRID. Your code is extended automatically once Paystack confirms — do not pay twice.</p>
+      <div class="sub-total-row"><span>Total</span><b id="payTotal">₦50,000</b></div>
+      <button class="sub-primary" id="payBtn" type="submit">Pay ₦50,000</button>
+      <p class="sub-note">Transfer, card or USSD.</p>
     </form>
 
     <div id="subResult" class="sub-result" hidden></div>
     <p class="sub-error" id="subError" role="alert" aria-live="polite"></p>
-    <p class="sub-foot">Powered by FIOS-GRID · WhatsApp 09161140867</p>
+    <p class="sub-foot">FIOS-GRID</p>
   </div>
 </div>
 <style>
@@ -2016,10 +2012,9 @@ document.getElementById("trialForm").addEventListener("submit",function(e){
     email:document.getElementById("trialEmail").value.trim()
   }).then(function(data){
     if(window.__fiosRememberAccess)window.__fiosRememberAccess({code:data.accessCode,kind:"trial",expiry:data.expiresOn,schoolName:data.schoolName||document.getElementById("trialSchool").value.trim()});
-    codeResult("Your free 90-day trial has started 🎉 — Status: Trial",data.accessCode,data.expiresOn,
-      "Save this code safely — it is your school's key to FIOS Results. When the trial ends, tap <b>Pay subscription</b> and enter this same code to continue without losing your work.");
+    codeResult("Trial started",data.accessCode,data.expiresOn,"Save this code.");
   }).catch(function(err){showError(err.message);})
-  .finally(function(){btn.disabled=false;btn.textContent="Start my free 90-day trial";});
+  .finally(function(){btn.disabled=false;btn.textContent="Start free trial";});
 });
 function payPlan(){
   var checked=document.querySelector('input[name="payPlan"]:checked');
@@ -2028,8 +2023,8 @@ function payPlan(){
 function updateTotal(){
   var students=parseInt(document.getElementById("payStudents").value,10);
   var total=payPlan()==="per_student"?(students>0?students*500:null):50000;
-  document.getElementById("payTotal").textContent=total?
-    "Total: "+naira(total)+" for one term":"Total: enter number of students";
+  document.getElementById("payTotal").textContent=total?naira(total):"—";
+  document.getElementById("payBtn").textContent=total?"Pay "+naira(total):"Pay";
 }
 document.querySelectorAll('input[name="payPlan"]').forEach(function(r){r.addEventListener("change",updateTotal);});
 document.getElementById("payStudents").addEventListener("input",updateTotal);
@@ -2046,7 +2041,7 @@ function loadPaystack(){
 }
 function pollPayment(reference,attempt,existingCode){
   if(attempt>60){
-    showResult("<b>Waiting for confirmation…</b><p>Your payment is still being confirmed by Paystack (bank transfers can take a few minutes). Do not pay again. Close this and check again shortly, or contact FIOS-GRID on WhatsApp 09161140867 with reference <b>"+reference+"</b>.</p>");
+    showResult("<b>Confirming payment…</b><p>Do not pay again. Reference <b>"+reference+"</b></p>");
     return;
   }
   fetch(API+"/api/results/subscription/payments/"+encodeURIComponent(reference))
@@ -2056,11 +2051,11 @@ function pollPayment(reference,attempt,existingCode){
         var paidCode=data.accessCode||existingCode||null;
         if(paidCode&&window.__fiosRememberAccess)window.__fiosRememberAccess({code:paidCode,kind:"active",expiry:data.periodEnd,schoolName:document.getElementById("paySchool").value.trim()});
         if(data.accessCode){
-          codeResult("Payment confirmed — Status: Active 🎉",data.accessCode,data.periodEnd,
-            "Save this code safely — it is your school's key to FIOS Results. Your status now shows <b>Active</b> in the header and Settings → Access.");
+          codeResult("Payment confirmed",data.accessCode,data.periodEnd,
+            "Save this code.");
         }else{
-          codeResult("Payment confirmed — Status: Active 🎉",existingCode||null,data.periodEnd,
-            "Your existing code now runs to the date above. No trial or pilot days were lost. Your status now shows <b>Active</b> in the header and Settings → Access.");
+          codeResult("Payment confirmed",existingCode||null,data.periodEnd,
+            "Your access is extended.");
         }
         return;
       }
@@ -2068,7 +2063,7 @@ function pollPayment(reference,attempt,existingCode){
         showError("Your payment needs attention and has not activated access yet. Contact FIOS-GRID on WhatsApp 09161140867 with reference "+reference+".");
         return;
       }
-      showResult("<b>Waiting for Paystack confirmation…</b><p>Do not pay again. This page updates automatically.</p>");
+      showResult("<b>Confirming payment…</b><p>Do not pay again.</p>");
       setTimeout(function(){pollPayment(reference,attempt+1,existingCode);},5000);
     })
     .catch(function(){setTimeout(function(){pollPayment(reference,attempt+1,existingCode);},5000);});
@@ -2088,7 +2083,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     resultsSchoolId:window.__fiosPaySchoolId||null
   }).then(function(intent){
     return loadPaystack().then(function(){
-      btn.disabled=false;btn.textContent="Pay by transfer, card or USSD";
+      btn.disabled=false;updateTotal();
       var handler=window.PaystackPop.setup({
         key:intent.publicKey,
         email:intent.email,
@@ -2103,14 +2098,14 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         callback:function(){pollPayment(intent.reference,0,existingCode);},
         onBankTransferConfirmationPending:function(){pollPayment(intent.reference,0,existingCode);},
         onClose:function(){
-          showResult("<b>Payment window closed.</b><p>If you already paid, wait a moment — confirmation is automatic. Reference: <b>"+intent.reference+"</b></p>");
+          showResult("<b>Confirming payment…</b><p>Reference <b>"+intent.reference+"</b></p>");
           pollPayment(intent.reference,0,existingCode);
         }
       });
       handler.openIframe();
     });
   }).catch(function(err){
-    btn.disabled=false;btn.textContent="Pay by transfer, card or USSD";
+    btn.disabled=false;updateTotal();
     showError(err.message);
   });
 });
@@ -2124,7 +2119,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <script>document.getElementById("brandLogo").src=FIOS_BRAND_LOGO;document.getElementById("brandFavicon").href=FIOS_BRAND_LOGO;</script>
       <div class="brand-text">
         <h1>FIOS Results</h1>
-        <p>Report Card Calculator — type each student&rsquo;s name and scores; totals, grades, averages and positions calculate themselves.</p>
+        <p>Report cards</p>
       </div>
       <div class="top-chips">
         <label class="hint" for="schoolSwitcher" style="color:var(--ink);font-weight:700">School</label>
@@ -2152,7 +2147,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
   <section class="view active" id="view-scores" role="tabpanel" aria-labelledby="tab-scores">
     <div class="banner" id="startBanner">
       <span class="dot" aria-hidden="true"></span>
-      <span id="startBannerText">Type the student&rsquo;s name, select their gender (Male or Female), then enter CA and exam scores. Subjects are stacked <b>vertically</b> — work from the top subject down to the last, one numbered block at a time. Totals, grades, average and position are calculated for you, and your work saves automatically on this device.</span>
+      <span id="startBannerText">Enter name, gender, CA and exam scores. Totals calculate automatically.</span>
     </div>
     <div class="class-bar" aria-label="Class">
       <div class="field">
@@ -2174,11 +2169,6 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <button class="btn danger-ghost" id="clearScoresBtn" type="button">Clear all scores</button>
       <button class="btn danger-ghost" id="clearStudentsBtn" type="button">Clear all students</button>
     </div>
-    <div class="legend">
-      <span><span class="swatch yellow"></span>You type here</span>
-      <span><span class="swatch blue"></span>Calculated automatically</span>
-      <span id="warnLegend"></span>
-    </div>
     <div class="student-nav" id="studentNav" aria-label="Student navigation">
       <div class="jump-field">
         <label for="studentJump">Jump to student</label>
@@ -2192,7 +2182,6 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     </div>
     <div class="scores-list" id="scoresScroll"></div>
     <div class="summary-strip" id="scoresSummary"></div>
-    <p class="hint">Enter each student&rsquo;s subjects from top to bottom — subject 1, then subject 2, and so on. Each numbered block is one subject: CA and Exam go in the yellow boxes, and its Total and Grade appear inside the same block before the next subject begins. Blank scores count as 0. A student with a subject left completely blank is marked <b>Incomplete</b> on the broadsheet. Positions use standard competition ranking — tied students share a position (1, 2, 2, 4).</p>
   </section>
 
   <!-- ============ BROADSHEET ============ -->
@@ -2227,14 +2216,13 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <span class="theme-swatches" id="themeSwatchesReport"></span>
       <span class="colour-name" id="themeNameReport"></span>
     </div>
-    <p class="hint" style="margin:0 0 12px">This is the <b>active class</b> (switch class in the header or on Scores). Type the student&rsquo;s name and gender directly on the card, fill in attendance and conduct, and pick your <b>school colour</b> above — the sheet, PDF, Word file and printout all use it. Then <b>Preview</b> to see the exact A4 sheet before you download or print it. <b>Download PDF</b> and <b>Download Word</b> save the file directly; if your browser blocks saving, a panel opens with <b>Open file</b> and <b>Share / Save</b> options. The card stays clean — admission numbers and CA/Exam detail live in Scores and the broadsheet (Settings → Report card layout can add them back). <b>Tap the logo space at the top of the card to upload the school&rsquo;s logo right here</b> — a panel opens over the card; choose the logo picture from your phone or computer.</p>
     <div class="paper-backdrop"><div id="cardPreview"></div></div>
   </section>
 
   <!-- ============ SAVED RESULTS ============ -->
   <section class="view" id="view-saved" role="tabpanel" aria-labelledby="tab-saved">
     <div class="toolbar">
-      <span class="hint" id="savedHint">Results you save from the Report Card view are kept here for the active class, ready to view, download or print again.</span>
+      <span class="hint" id="savedHint">Saved report cards for this class.</span>
       <span class="spacer"></span>
       <button class="btn danger-ghost" id="clearSavedBtn" type="button">Clear saved results</button>
     </div>
@@ -2253,7 +2241,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         <h2>School logo — <span id="logoPanelSchoolName">this school</span></h2>
         <button class="btn logo-panel-close" id="logoPanelCloseBtn" type="button">Close</button>
       </div>
-      <p class="sub">Upload this school&rsquo;s own logo from your phone or computer — it appears on every report card and in the print preview for <b id="logoSchoolName">this school</b>. Each school keeps its own logo.</p>
+      <p class="sub">Shown on report cards for <b id="logoSchoolName">this school</b>.</p>
       <div class="logo-row">
         <div class="logo-preview" id="logoPreview" aria-label="School logo preview"></div>
         <div style="flex:1 1 250px;min-width:0">
@@ -2279,7 +2267,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     </div>
     <div class="panel">
       <h2>Schools</h2>
-      <p class="sub">Each school keeps its own logo, classes and results. Nothing mixes.</p>
+      <p class="sub">Schools stay separate.</p>
       <div class="toolbar" style="margin:0">
         <div class="field" style="min-width:210px;flex:1 1 210px;max-width:340px">
           <label for="settingsSchoolSwitcher">Active school</label>
@@ -2287,19 +2275,19 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         </div>
         <button class="btn primary" id="addSchoolBtn" type="button">+ Add new school</button>
       </div>
-      <p class="hint" style="margin:10px 0 0">Rename the school below. Delete it in the Danger zone.</p>
+      
     </div>
 
     <div class="panel">
       <h2>Classes</h2>
-      <p class="sub">Add as many classes as the school has — JSS 1A, JSS 1B, SS 2 Science… Each class has its own students, subjects and saved results, and positions are worked out inside each class only. A new class starts empty and copies the active class&rsquo;s subjects, which you can then change for that class alone. Type in a class name box to rename that class.</p>
+      <p class="sub">Each class keeps its own students and subjects.</p>
       <div class="rows" id="classRows"></div>
       <div style="margin-top:12px"><button class="btn primary" id="addClassSettingsBtn" type="button">+ Add class</button></div>
     </div>
 
     <div class="panel">
       <h2>School details</h2>
-      <p class="sub">These appear on every report card and the broadsheet.</p>
+      <p class="sub">Shown on report cards.</p>
       <div class="grid">
         <div class="field"><label for="setSchool">School name</label><input id="setSchool" type="text" placeholder="Type school name"></div>
         <div class="field"><label for="setMotto">Motto</label><input id="setMotto" type="text"></div>
@@ -2322,7 +2310,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel">
       <h2>Report card colour — <span id="themeSchoolName">this school</span></h2>
-      <p class="sub">Print this school&rsquo;s result sheets in its own colour. The colour is saved for this school only — switch schools and each school keeps its colour. It applies to the report card on screen, the A4 preview, printing, the PDF and the Word file. Text always stays dark and readable; a pale custom colour is automatically darkened so headings and the table header remain clear.</p>
+      <p class="sub">Used on screen, print, PDF and Word.</p>
       <div class="theme-options" id="themeOptionsSettings"></div>
       <div id="themeCustomSettings"></div>
       <p class="custom-colour-note" id="themeCustomNote" role="status"></p>
@@ -2330,27 +2318,27 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel">
       <h2>Report card layout</h2>
-      <p class="sub">The report card is kept clean and uncluttered: student name, class, gender, each subject&rsquo;s score and grade, then total, average, position and overall grade. Admission numbers and the CA/Exam breakdown still appear in Scores, on the broadsheet and in the CSV — turn them on here only if this school wants them on the printed card too.</p>
+      <p class="sub">Choose what shows on the printed card.</p>
       <div class="grid">
         <div class="field"><label for="setShowAdmission">Show admission number on report card</label>
           <select id="setShowAdmission"><option value="hide">No — keep the card clean</option><option value="show">Yes — show it</option></select>
-          <div class="help">Off by default. The admission number stays in Scores, the broadsheet and the CSV either way.</div></div>
+          <div class="help"></div></div>
         <div class="field"><label for="setShowBreakdown">Show CA/Exam breakdown on report card</label>
           <select id="setShowBreakdown"><option value="hide">No — score and grade only</option><option value="show">Yes — show CA and Exam columns</option></select>
-          <div class="help">Off by default. The full CA/Exam detail stays on the broadsheet either way.</div></div>
+          <div class="help"></div></div>
       </div>
     </div>
 
     <div class="panel">
       <h2 id="subjectsHeading">Subjects</h2>
-      <p class="sub" id="subjectsSub">Rename, add or remove subjects for the active class. Removing a subject also removes its scores in this class; other classes keep their own subjects.</p>
+      <p class="sub" id="subjectsSub">For the active class.</p>
       <div class="rows" id="subjectRows"></div>
       <div style="margin-top:12px"><button class="btn" id="addSubjectBtn" type="button">+ Add subject</button></div>
     </div>
 
     <div class="panel">
       <h2>Grading scale</h2>
-      <p class="sub">A subject total (or a student&rsquo;s average) earns the grade whose range it falls into.</p>
+      <p class="sub"></p>
       <div class="row-head" aria-hidden="true"><span style="width:64px;text-align:center">Grade</span><span style="width:84px;text-align:center">Min</span><span style="width:84px;text-align:center">Max</span><span>Remark word</span></div>
       <div class="rows" id="gradeRows" style="margin-top:6px"></div>
       <div style="margin-top:12px"><button class="btn" id="addGradeBtn" type="button">+ Add grade row</button></div>
@@ -2358,7 +2346,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel">
       <h2>Remark bands</h2>
-      <p class="sub">The class teacher&rsquo;s remark is suggested from the student&rsquo;s average. It stays editable on each report card.</p>
+      <p class="sub">Suggested from the average. Editable on each card.</p>
       <div class="row-head" aria-hidden="true"><span style="width:84px;text-align:center">Average ≥</span><span>Remark</span></div>
       <div class="rows" id="bandRows" style="margin-top:6px"></div>
       <div style="margin-top:12px"><button class="btn" id="addBandBtn" type="button">+ Add remark band</button></div>
@@ -2366,7 +2354,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel">
       <h2>Backup</h2>
-      <p class="sub">Your work autosaves on this device. Export a backup file with <b>all schools and all their classes</b> (logos, students, subjects and saved results included) to move to another phone or computer, or to keep a safe copy.</p>
+      <p class="sub">Save a copy, or move to another device.</p>
       <div class="toolbar" style="margin:0">
         <button class="btn primary" id="exportBtn" type="button">Export backup (JSON)</button>
         <button class="btn" id="importBtn" type="button">Import backup</button>
@@ -2408,7 +2396,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
 
     <div class="panel danger-zone">
       <h2>Danger zone — clear data</h2>
-      <p class="sub">Clear records in one tap instead of deleting entries one by one. Every option asks you to confirm first, says exactly what will be removed and what will stay, and offers Undo afterwards. Unless stated, only the active class of the active school is affected.</p>
+      <p class="sub">Each option asks first. Undo is available after.</p>
       <div class="danger-row">
         <div class="danger-text"><b>Delete this class</b>
           <span>Removes the active class with its students, scores, subjects and saved results. The school&rsquo;s other classes stay untouched.</span></div>
@@ -2449,14 +2437,14 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         <button class="btn" type="button" id="previewBackBtn">Back to Edit</button>
       </div>
     </div>
-    <p class="preview-guide" id="previewGuide">Use Download PDF or Word to save the file, or tap Print / Save — only this sheet prints.</p>
+    <p class="preview-guide" id="previewGuide"></p>
     <div class="preview-webview-banner" id="previewWebviewBanner" role="note" hidden>
       <span>Saving and printing work best in Chrome or Safari. If a button does not respond, tap ⋮ → Open in Chrome.</span>
       <button class="preview-webview-dismiss" id="previewWebviewDismiss" type="button" aria-label="Dismiss this tip">✕</button>
     </div>
   </div>
   <div id="previewBody"></div>
-  <p class="hint" id="previewHint" style="text-align:center;color:var(--muted)">This is the exact A4 sheet that will download and print — one student per page.</p>
+  <p class="hint" id="previewHint" style="text-align:center;color:var(--muted)">A4 · One student per page</p>
 </div>
 
 <div id="logoOverlay" role="dialog" aria-modal="true" aria-label="School logo">
@@ -2479,7 +2467,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <button class="btn file-secondary" type="button" id="fileBrowserPrintBtn" style="display:none">Try browser print</button>
       <button class="btn" type="button" id="fileRetryBtn" style="display:none">Try again</button>
     </div>
-    <p class="file-hint" id="fileHint">If the file did not save automatically, tap <b>Download</b> above. On a phone, <b>Share / Save file</b> can save it to Files or send it on WhatsApp. If saving is still blocked inside WhatsApp&rsquo;s browser, tap ⋮ (top right) → <b>Open in Chrome</b> (or Safari on iPhone), then download again.</p>
+    <p class="file-hint" id="fileHint">Tap <b>Download</b> or <b>Share / Save file</b>.</p>
     <div class="file-close-row">
       <button class="btn" type="button" id="fileCloseBtn">Close</button>
     </div>
@@ -2491,7 +2479,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     <h2 id="confirmTitle">Are you sure?</h2>
     <div id="confirmBody"></div>
     <div class="confirm-backup" id="confirmBackupWrap" style="display:none">
-      <span class="hint">Not sure? Save a copy of everything first — you can import it back later from Settings → Backup.</span>
+      <span class="hint"></span>
       <button class="btn" type="button" id="confirmBackupBtn">Download backup first</button>
       <span class="hint" id="confirmBackupNote" role="status"></span>
     </div>
@@ -3148,16 +3136,7 @@ function presentPreparedFile(prepared,autoTrigger,options){
   $("fileCsvBtn").style.display=options.saveCsv?"":"none";
   $("fileBrowserPrintBtn").style.display=printMode?"":"none";
   $("fileRetryBtn").style.display="none";
-  $("fileHint").innerHTML=printMode
-    ? "Printing from inside WhatsApp or an embedded frame is often blocked, so this panel is the reliable route: "+
-      "<b>Print this PDF</b> opens the sheet in the PDF viewer, where Print works. "+
-      "If it does not open here, use <b>Share / Save file</b>, or tap ⋮ (top right) → <b>Open in Chrome</b> (or Safari on iPhone) and print there. "+
-      "<b>Try browser print</b> only works in a full browser."
-    : touch
-      ? "<b>Share / Save file</b> saves to Files/Downloads or sends the file on WhatsApp — on most phones this works when Download does not. "+
-        "If saving is still blocked inside WhatsApp&rsquo;s browser, tap ⋮ (top right) → <b>Open in Chrome</b> (or Safari on iPhone), then save again."
-      : "If the file did not save automatically, tap <b>Download</b> above. On a phone, <b>Share / Save file</b> can save it to Files or send it on WhatsApp. "+
-        "If saving is still blocked inside WhatsApp&rsquo;s browser, tap ⋮ (top right) → <b>Open in Chrome</b> (or Safari on iPhone), then download again.";
+  $("fileHint").innerHTML=printMode?"Tap <b>Print this PDF</b>. If blocked, use <b>Share / Save file</b>.":"Tap <b>Download</b> or <b>Share / Save file</b>.";
   /* Route order: touch = Share, Open/Print, Download; desktop =
      Download first (Print this PDF first in Print / Save mode).
      The first route is full-width and largest on touch/print. */
@@ -3514,7 +3493,7 @@ function jumpLabel(index,r){
 }
 function subjectStatus(p){
   var caIn=!isBlank(p.ca),examIn=!isBlank(p.exam);
-  if(caIn&&examIn) return {text:"Entered ✓",cls:"done"};
+  if(caIn&&examIn) return {text:"Entered",cls:"done"};
   if(caIn||examIn) return {text:"Partly entered",cls:"partly"};
   return {text:"Not entered yet",cls:""};
 }
@@ -3524,11 +3503,7 @@ function renderScores(){
   $("scoresHint").textContent=className()+": "+cls().students.length+" student"+(cls().students.length===1?"":"s")+
     " • "+cls().subjects.length+" subjects • CA /"+s.caMax+" + Exam /"+s.examMax;
   renderClassSwitchers();
-  $("startBannerText").innerHTML=(!cls().sample&&state.settings.school==="My School")
-    ? "Welcome! This is class <b>"+esc(className())+"</b> — rename it in the Class name box below, or tap <b>+ Add class</b> for another class. Type the student&rsquo;s name below, select their gender (Male or Female), then enter CA and exam scores. Subjects are stacked <b>vertically</b> — work from subject 1 at the top down to the last subject. In <b>Settings</b> you can type your school&rsquo;s real name and upload its logo from your phone or computer (or tap the logo space on the <b>Report Card</b> tab) — and add more schools, each with its own logo and classes."
-    : cls().sample
-    ? "Sample data is loaded in class <b>"+esc(className())+"</b> so you can see how it works. Subjects are stacked <b>vertically</b>, one numbered block after another. Tap <b>Clear all students</b> to clear it in one tap and type your real students&rsquo; names and scores — or tap <b>+ Add class</b> in the class bar below to start a real class beside it."
-    : "Class <b>"+esc(className())+"</b> — switch or add classes in the class bar below; each class keeps its own students and subjects. Type the student&rsquo;s name, select their gender (Male or Female), then enter CA and exam scores. Subjects are stacked <b>vertically</b> — work from the top subject down to the last, one numbered block at a time. Totals, grades, average and position are calculated for you, and your work saves automatically on this device.";
+  $("startBannerText").innerHTML=cls().sample?"Sample class. Clear it to enter real students.":"Enter name, gender, CA and exam scores.";
 
   ensureExpandedState();
   var results=computeAll();
@@ -3860,11 +3835,7 @@ function renderBroadsheet(){
   var results=computeAll();
   var subjectCount=cls().subjects.length;
   var perSubjectMax=num(s.caMax)+num(s.examMax);
-  $("broadsheetFormula").innerHTML="<b>"+subjectCount+" subject"+(subjectCount===1?"":"s")+
-    "</b> • Total Obtainable = "+subjectCount+" × "+perSubjectMax+" = <b>"+
-    (subjectCount*perSubjectMax)+"</b> • Student Average = Grand Total ÷ "+subjectCount+
-    " (number of subjects). A subject with no score entered counts as 0 in the average; "+
-    "Lowest in the footer rows uses entered scores only.";
+  $("broadsheetFormula").textContent=subjectCount+" subjects · Total obtainable "+(subjectCount*perSubjectMax);
   if(results.length){
     var sum=broadsheetSummary(results);
     function share(n){ return Math.round(n/results.length*100)+"% of class"; }
@@ -5358,9 +5329,9 @@ function openPreviewCards(cards,title,refreshCards){
   $("previewPdfBtn").style.display="";
   $("previewWordBtn").style.display=cards.length===1?"":"none";
   $("previewCsvBtn").style.display="none";
-  $("previewGuide").textContent="Use Download PDF or Word to save the file, or tap Print / Save — only this sheet prints.";
+  $("previewGuide").textContent="";
   renderPreviewWebviewBanner();
-  $("previewHint").textContent="This is the exact A4 sheet that will download and print — one student per page.";
+  $("previewHint").textContent="A4 · One student per page";
   $("previewOverlay").setAttribute("aria-label","Report card preview");
   renderThemeUI();
   document.body.classList.add("preview-open");
@@ -5387,9 +5358,9 @@ function openPreviewBroadsheet(){
   $("previewPdfBtn").style.display="none";
   $("previewWordBtn").style.display="none";
   $("previewCsvBtn").style.display="";
-  $("previewGuide").textContent="Use Download CSV to save the broadsheet, or tap Print / Save — only this sheet prints.";
+  $("previewGuide").textContent="";
   renderPreviewWebviewBanner();
-  $("previewHint").textContent="This is the exact A4 broadsheet that will print; Download CSV saves the same broadsheet as a spreadsheet file.";
+  $("previewHint").textContent="A4 broadsheet";
   $("previewOverlay").setAttribute("aria-label","Broadsheet preview");
   renderThemeUI();
   document.body.classList.add("preview-open");
@@ -5469,11 +5440,7 @@ function saveCurrentResult(){
 function renderSaved(){
   var list=Array.isArray(cls().savedResults)?cls().savedResults:[];
   $("clearSavedBtn").disabled=!list.length;
-  $("savedHint").textContent=list.length
-    ? list.length+" saved result"+(list.length===1?"":"s")+" for "+className()+" ("+state.settings.school+")"+
-      ". Each one is a snapshot — later score changes do not alter it. Other classes keep their own saved results."
-    : "No saved results yet for "+className()+" ("+state.settings.school+")"+
-      ". Open a student's report card and tap “Save result” to keep a snapshot here.";
+  $("savedHint").textContent=list.length?list.length+" saved · "+className():"No saved results yet.";
   if(!list.length){
     $("savedList").innerHTML='<div class="panel" style="text-align:center;padding:34px 18px">'+
       '<h2>Nothing saved yet</h2><p class="sub" style="margin:0">Saved results appear here with View, PDF and Word options.</p></div>';
@@ -5572,12 +5539,11 @@ function renderClassSwitchers(){
   if(hint) hint.textContent=cls().students.length+" student"+(cls().students.length===1?"":"s")+
     " • "+cls().subjects.length+" subjects • "+(cls().savedResults||[]).length+" saved result"+
     ((cls().savedResults||[]).length===1?"":"s")+
-    " — positions are worked out inside "+className()+" only.";
+    "";
   var heading=$("subjectsHeading");
   if(heading) heading.textContent="Subjects — "+className();
   var sub=$("subjectsSub");
-  if(sub) sub.textContent="Rename, add or remove subjects for "+className()+
-    ". Removing a subject also removes its scores in this class; other classes keep their own subjects.";
+  if(sub) sub.textContent="For "+className()+".";
   renderHeaderChip();
 }
 function renderClassRows(){
@@ -6827,7 +6793,7 @@ if(chips){
 var wrap=document.querySelector('main.wrap');
 var deferred=null;
 var banner=el('div','install-banner');
-banner.innerHTML='<img alt="FIOS-GRID logo"><div class="grow"><b>Install FIOS Results</b><span>Put it on your home screen like an app, with the FG icon.</span></div>';
+banner.innerHTML='<img alt="FIOS-GRID logo"><div class="grow"><b>Install FIOS Results</b><span>Add it to your home screen.</span></div>';
 var installBtn=el('button','btn primary','Install app');installBtn.type='button';
 var dismissBtn=el('button','btn','Not now');dismissBtn.type='button';
 banner.appendChild(installBtn);banner.appendChild(dismissBtn);
@@ -6863,7 +6829,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=18',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7354,7 +7320,7 @@ function showProprietor(){
         subscriptionPill(sc.subscription,sc.suspended)+
         '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
     }).join(""),schools.length)+
-    '<p class="acct-note">Your records stay on this device, so keep your backup safe.</p>';
+    '<p class="acct-note">Your records stay on this device</p>';
   }
   openAccount(html);
   document.getElementById("acctSignOut").addEventListener("click",signOut);
@@ -7378,7 +7344,7 @@ function openSchool(sc){
   var sub=sc.subscription||{};
   if(sub.status==="expired"||sub.status==="none"||sub.status==="suspended"){
     openAccount('<div class="acct-card"><h2>'+esc(sc.name)+"</h2>"+
-      '<p class="acct-sub">Payment is due for this school. Pay one term '+
+      '<p class="acct-sub">Payment is due. Pay one term '+
       "to open report cards again. Your saved work stays on this device.</p>"+
       '<button class="acct-primary" id="acctPayBtn" type="button">Pay subscription</button>'+
       '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
@@ -7534,7 +7500,7 @@ function showInviteReady(result){
     '<label>Invite link<input id="inviteLinkBox" type="text" readonly value="'+esc(link)+'"></label>'+
     (result.accessCode
       ?'<label>Fallback access code<input type="text" readonly value="'+esc(result.accessCode)+'"></label>'+
-       '<p class="acct-note">Save this code too. It also opens the school if they cannot sign in.</p>'
+       '<p class="acct-note">Fallback code. Save it too.</p>'
       :"")+
     '<button class="acct-primary" id="copyInviteBtn" type="button">Copy invite link</button>'+
     '<a class="acct-ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" '+
@@ -7647,7 +7613,7 @@ function renderOwnerBody(keepFocus,focusFilter){
       "<p>Paid to FIOS-GRID, school by school.</p></div>"+
       moneyBySchoolHtml(d,q)+
       '<div class="acct-panel" style="margin-top:14px"><h3>Recent money</h3>'+
-      "<p>Latest subscription payments, newest first.</p></div>"+
+      "<p></p></div>"+
       recentMoneyHtml(d);
   }
   body.innerHTML=html;
@@ -7722,7 +7688,7 @@ function moneyBySchoolHtml(d,q){
   if(unlinked&&!q)
     html+='<div class="acct-list" style="margin-top:10px">'+
       '<div class="acct-money-row"><div><b>Not linked to a school</b>'+
-      "<span>Older payments with no school on them</span></div>"+
+      "<span></span></div>"+
       '<div class="acct-money-amt">'+naira(unlinked)+"</div></div></div>";
   return html;
 }
@@ -7874,5 +7840,102 @@ if(document.readyState!=="loading"){
 })();
 </script>
 
+
+<style>
+/* Premium modern layer: flat fintech surfaces, filled inputs, pill
+   actions, hairlines. Brand blue kept; report-card sheet untouched. */
+html[data-theme="light"]{--bg:#f4f6f9;--panel:#ffffff;--ink:#0b1b33;--muted:#64748f;--line:#e8edf3;--input:#f2f4f7;--input-line:#e8edf3;--auto:#eef3fd;--radius:18px}
+html[data-theme="dark"]{--bg:#000;--panel:#12151c;--ink:#f4f6fa;--muted:#9aa8bf;--line:#232936;--input:#1a1f2a;--input-line:#232936;--auto:#0d2247;--radius:18px}
+body{letter-spacing:-.01em}
+.topbar{background:var(--bg);border-bottom:0;padding:16px 16px 4px}
+.topbar h1{font-size:1.25rem;letter-spacing:-.02em}
+.topbar p{font-size:.9rem}
+.mark{border:0;border-radius:14px;background:#fff}
+.wrap{padding:10px 14px 44px}
+.tabs{gap:4px;background:var(--auto);border-radius:999px;padding:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:transparent;border-radius:999px;padding:9px 16px;white-space:nowrap;min-height:44px}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--blue);box-shadow:0 2px 10px rgba(7,29,73,.10)}
+html[data-theme="dark"] .tab[aria-selected="true"]{color:#7db3ff}
+.panel{border:0;border-radius:20px;padding:20px;box-shadow:none;margin-bottom:12px}
+.panel h2{font-size:1.08rem;letter-spacing:-.01em;margin:0 0 4px}
+.panel .sub{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+.panel .sub:empty{display:none}
+.btn{border:0;background:var(--auto);border-radius:999px;padding:10px 18px;box-shadow:none}
+.btn.primary{background:var(--blue);color:#fff;box-shadow:0 8px 20px rgba(7,87,232,.22)}
+.btn.gold{background:var(--navy);color:#fff}
+.btn.danger-ghost{background:transparent;color:var(--danger)}
+input,select,textarea{border:0 !important;background:var(--input) !important;border-radius:14px !important}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:0}
+label{font-weight:700}
+.banner{border:0;border-radius:16px;background:var(--auto);color:var(--ink);font-weight:600}
+.class-bar{border:0;border-radius:20px;background:var(--panel);padding:16px}
+.hint{font-size:.9rem}
+.access-pill,.school-chip,.saved-chip{border:0}
+.theme-toggle{border:0;background:var(--auto)}
+/* Sign-in: flat, no boxed card feel */
+#accessGate{background:var(--bg) !important}
+.gate-card{border:0;box-shadow:none;background:transparent;padding:24px 8px 12px;max-width:400px}
+.gate-logo{border:0;width:60px;height:60px;border-radius:16px;margin-bottom:16px}
+.gate-card h1{font-size:1.65rem}
+.gate-card .gate-sub{margin:4px 0 24px}
+.gate-tabs{border:0;border-radius:999px;padding:4px}
+.gate-tab{border-radius:999px}
+.gate-tab.active{box-shadow:0 2px 10px rgba(7,29,73,.10)}
+.gate-input,#accessCodeInput,#gatePinInput{border:0;background:var(--input);border-radius:16px}
+.gate-input:focus,#accessCodeInput:focus{border:0;outline:2px solid var(--blue)}
+.gate-primary,#accessUnlockBtn{border:0;border-radius:999px;box-shadow:0 10px 24px rgba(7,87,232,.25)}
+.gate-quick .gate-primary{background:var(--auto);box-shadow:none}
+.gate-foot{border-top:0;margin-top:10px}
+.gate-error{border:0;border-radius:14px}
+/* Subscription sheet */
+#subOverlay{background:rgba(7,18,38,.45);align-items:flex-end;padding:0}
+.sub-card{border:0;border-top:0;border-radius:26px 26px 0 0;max-width:520px;padding:26px 22px calc(22px + env(safe-area-inset-bottom,0px));box-shadow:none}
+@media(min-width:640px){#subOverlay{align-items:center;padding:20px}.sub-card{border-radius:26px}}
+.sub-card h2{font-size:1.4rem;letter-spacing:-.02em;margin-bottom:18px}
+.sub-close{border:0;background:var(--input)}
+.sub-tabs{gap:4px;background:var(--auto);border-radius:999px;padding:4px}
+.sub-tab{border:0;background:transparent;border-radius:999px;min-height:46px}
+.sub-tab.active{background:var(--panel);color:var(--blue);box-shadow:0 2px 10px rgba(7,29,73,.10)}
+html[data-theme="dark"] .sub-tab.active{color:#7db3ff}
+.sub-card form label{font-size:.9rem}
+.sub-card form input[type=text],.sub-card form input[type=email],.sub-card form input[type=number]{border:0;background:var(--input);border-radius:16px}
+.sub-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sub-plans legend{grid-column:1/-1}
+.sub-plan{border:1.5px solid var(--line) !important;border-radius:18px;padding:16px;margin:0 !important;align-items:center}
+.sub-plan:has(input:checked){border-color:var(--blue) !important;background:var(--auto)}
+.sub-plan b{font-size:1.35rem;letter-spacing:-.02em;display:block}
+.sub-plan small{margin-top:2px}
+.sub-total-row{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;font-size:1rem}
+.sub-total-row b{font-size:1.45rem;letter-spacing:-.02em}
+.sub-primary{border:0;border-radius:999px;box-shadow:0 10px 24px rgba(7,87,232,.25)}
+.sub-note{text-align:center;margin:12px 0 0}
+.sub-result{border:0;border-radius:18px;text-align:center}
+.sub-error{border:0;border-radius:14px}
+.sub-foot{margin-top:14px}
+/* Account / owner */
+.acct-card{border:0 !important;box-shadow:none !important;border-radius:24px !important}
+.acct-hero{border-radius:24px !important;box-shadow:none !important}
+.acct-panel{border:0 !important;border-radius:20px !important;box-shadow:none !important}
+.acct-primary{border-radius:999px !important}
+.acct-ghost,.acct-danger{border-radius:999px !important}
+.acct-card input,.acct-panel input,.acct-search{border:0 !important;background:var(--input) !important;border-radius:14px !important}
+.quick-setup-card{border-top:0;border-radius:24px;box-shadow:none}
+.school-chip{display:none !important}
+.top-chips .school-switcher{border-radius:999px !important;padding:8px 14px;min-height:42px}
+@media(max-width:640px){
+ .brandline{gap:10px}
+ .top-chips{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-left:0}
+ .top-chips label{width:52px;flex:none}
+ .top-chips .school-switcher{flex:1 1 calc(100% - 64px);max-width:none}
+ .top-chips .access-pill,.top-chips .saved-chip{flex:none}
+ .top-chips .theme-toggle{min-height:40px;padding:7px 14px}
+ .class-bar .field{min-width:0;flex:1 1 140px}
+ .toolbar .btn{flex:1 1 auto}
+}
+#subOverlay{overflow-y:auto}
+.sub-card{margin:auto 0}
+@media print{#accessGate,#subOverlay{display:none !important}}
+</style>
 </body>
 </html>
