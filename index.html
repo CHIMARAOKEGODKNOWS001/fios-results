@@ -1430,7 +1430,9 @@ function unlock(entry,remember,opts){
        server:!!entry.server,schoolName:entry.schoolName||"",
        kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot,
        account:!!entry.account,schoolId:entry.schoolId||null,
-       schoolTown:entry.schoolTown||"",lockedIdentity:!!entry.lockedIdentity})); }catch(err){}
+       schoolTown:entry.schoolTown||"",lockedIdentity:!!entry.lockedIdentity,
+       ownerView:!!entry.ownerView,
+       ownerSchoolName:entry.ownerSchoolName||""})); }catch(err){}
   }
   if(opts.viaCode) resetPinAttempts();
   document.body.classList.remove("locked");
@@ -1550,6 +1552,8 @@ try{
         hash:String(stored.hash),server:true,account:true,
         schoolId:stored.schoolId||null,schoolName:stored.schoolName||"",
         schoolTown:stored.schoolTown||"",lockedIdentity:!!stored.lockedIdentity,
+        ownerView:!!stored.ownerView,
+        ownerSchoolName:stored.ownerSchoolName||"",
         kind:stored.kind||"active",isTrial:!!stored.isTrial,isPilot:false};
     }
     if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
@@ -2169,6 +2173,11 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     </div>
   </div>
 </header>
+<div class="owner-view-bar" id="ownerViewBar" hidden>
+  <div><b id="ownerViewTitle">Owner view</b>
+  <span id="ownerViewNote">Report records live on the school&rsquo;s device.</span></div>
+  <button class="btn primary" id="backAdminBtn" type="button">Back to admin</button>
+</div>
 
 <main class="wrap">
   <nav class="tabs" role="tablist" aria-label="Views">
@@ -6941,7 +6950,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=20',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=21',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7073,6 +7082,13 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-open-app b{display:block;font-size:1rem}
 .acct-open-app span{display:block;color:var(--muted);font-size:.9rem;margin-top:2px}
 .acct-open-app .acct-school-chevron{font-size:1.4rem}
+.owner-view-bar{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1180px;margin:12px auto 0;padding:12px 16px;background:var(--card);border-radius:18px}
+.owner-view-bar[hidden]{display:none}
+.owner-view-bar b{display:block}
+.owner-view-bar span{display:block;color:var(--muted);font-size:.9rem;margin-top:2px}
+.owner-view-bar .btn{flex:0 0 auto}
+.acct-hero-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.acct-theme{border:0;background:var(--auto);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px;white-space:nowrap;cursor:pointer}
 .acct-school-select{background:var(--panel);border:1px solid var(--line);border-radius:16px;
   overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
 .acct-school-select-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -7227,6 +7243,53 @@ function switchGateTab(which){
   if(panelE)panelE.hidden=!email;
   if(panelC)panelC.hidden=email;
 }
+/* Owner view: Chimaraoke opens a school (or report cards) from the
+   control room, then one tap back to admin. Report records live on
+   the school's device, so this never claims or renames local records. */
+function ownerViewEntry(){
+  var e=window.__fiosAccessEntry;
+  return (e&&e.ownerView)?e:null;
+}
+function syncOwnerBar(){
+  var bar=document.getElementById("ownerViewBar");
+  if(!bar)return;
+  var e=ownerViewEntry();
+  bar.hidden=!e;
+  if(e){
+    document.getElementById("ownerViewTitle").textContent=
+      "Owner view"+(e.ownerSchoolName?" · "+e.ownerSchoolName:"");
+  }
+  var accountBtn=document.getElementById("accountBtn");
+  if(accountBtn&&e)accountBtn.textContent="Back to admin";
+}
+function openAsOwner(schoolName){
+  closeAccount();
+  if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
+    label:schoolName||"Owner",schoolName:"",expiry:null,kind:"master",
+    hash:"account:owner",server:true,account:true,schoolId:null,
+    ownerView:true,ownerSchoolName:schoolName||""});
+  syncOwnerBar();
+  window.scrollTo(0,0);
+}
+function themeToggleHtml(){
+  var dark=document.documentElement.getAttribute("data-theme")==="dark";
+  return '<button class="acct-theme" id="acctThemeToggle" type="button" '+
+    'aria-label="Switch colour mode">'+(dark?"Light mode":"Dark mode")+"</button>";
+}
+function bindThemeToggle(){
+  var btn=document.getElementById("acctThemeToggle");
+  if(!btn)return;
+  btn.addEventListener("click",function(){
+    var next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";
+    document.documentElement.setAttribute("data-theme",next);
+    try{localStorage.setItem("fios-results-theme",next);}catch(e){}
+    var m=document.querySelector('meta[name="theme-color"]');
+    if(m)m.setAttribute("content",next==="dark"?"#000000":"#ffffff");
+    btn.textContent=next==="dark"?"Light mode":"Dark mode";
+    var header=document.getElementById("themeToggle");
+    if(header)header.textContent=btn.textContent;
+  });
+}
 function renderGateAccount(){
   var email=session&&session.user&&session.user.email;
   var emailInput=document.getElementById("gateEmail");
@@ -7275,6 +7338,15 @@ function renderGateAccount(){
   }
   var accountBtn=document.getElementById("accountBtn");
   if(accountBtn)accountBtn.textContent=email?"My account ("+email+")":"Sign in";
+  var backAdmin=document.getElementById("backAdminBtn");
+  if(backAdmin&&!backAdmin.dataset.wired){
+    backAdmin.dataset.wired="1";
+    backAdmin.addEventListener("click",function(){
+      if(session)enterAccount().catch(function(err){showSignIn(err.message);});
+      else showSignIn();
+    });
+  }
+  syncOwnerBar();
 }
 
 function showSignIn(message,prefillEmail,afterSignIn){
@@ -7430,7 +7502,8 @@ function showProprietor(){
   var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
     '<p class="eyebrow">FIOS Results</p><h2>Your school</h2>'+
     "<p>"+esc(email)+"</p></div>"+
-    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div>';
+    '<div class="acct-hero-actions">'+themeToggleHtml()+
+    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div></div>';
   if(me&&me.adminReady===false){
     html+='<div class="acct-empty">FIOS Results accounts are not switched on yet. '+
       "Use your access code for now.</div>";
@@ -7450,6 +7523,7 @@ function showProprietor(){
     '<p class="acct-note">Your records stay on this device</p>';
   }
   openAccount(html);
+  bindThemeToggle();
   document.getElementById("acctSignOut").addEventListener("click",signOut);
   wrap.querySelectorAll("[data-open-school]").forEach(function(btn){
     btn.addEventListener("click",function(){
@@ -7552,7 +7626,8 @@ function renderOwner(){
   var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
     '<p class="eyebrow">FIOS Results owner</p><h2>Welcome, '+esc(name)+"</h2>"+
     "<p>Schools, people and money.</p></div>"+
-    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div>'+
+    '<div class="acct-hero-actions">'+themeToggleHtml()+
+    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div></div>'+
     '<nav class="acct-tabs" aria-label="Owner">'+tabs.map(function(x){
       return '<button type="button" class="acct-tab'+
         (ownerTab===x[0]?" active":"")+'" data-owner-tab="'+x[0]+
@@ -7560,6 +7635,7 @@ function renderOwner(){
     }).join("")+"</nav>"+
     '<div id="ownerBody"></div>';
   openAccount(html);
+  bindThemeToggle();
   document.getElementById("acctSignOut").addEventListener("click",signOut);
   wrap.querySelectorAll("[data-owner-tab]").forEach(function(btn){
     btn.addEventListener("click",function(){
@@ -7750,12 +7826,7 @@ function renderOwnerBody(keepFocus,focusFilter){
       ownerTab=btn.getAttribute("data-owner-tile");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
   });
   var openApp=document.getElementById("ownerOpenApp");
-  if(openApp)openApp.addEventListener("click",function(){
-    closeAccount();
-    if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
-      label:"Owner",schoolName:"",expiry:null,kind:"master",
-      hash:"account:owner",server:true,account:true,schoolId:null});
-  });
+  if(openApp)openApp.addEventListener("click",function(){openAsOwner("");});
   bindOwnerSearch();
   bindAddSchool();
   body.querySelectorAll("[data-school-filter]").forEach(function(btn){
@@ -7852,6 +7923,7 @@ function showSchoolDetail(sc){
       ["Joined",sc.createdAt?fmtDate(sc.createdAt):""],
     ])+
     '<div class="acct-actions">'+
+    '<button class="acct-primary wide" id="openSchoolBtn" type="button">Open school</button>'+
     (!sc.legacy&&!sc.proprietors&&!sc.suspended
       ?'<button class="acct-primary wide" id="resendInviteBtn" type="button">Send proprietor invite</button>':"")+
     '<button class="acct-ghost wide" id="correctIdentityBtn" type="button">Correct name / location</button>'+
@@ -7860,9 +7932,12 @@ function showSchoolDetail(sc){
       :'<button class="acct-danger wide" id="schoolSuspendBtn" type="button">Suspend school</button>')+
     '<button class="acct-ghost wide" id="detailBackBtn" type="button">Back</button></div>'+
     '<p class="acct-error" id="detailError" role="alert"></p>'+
-    '<p class="acct-note">Suspending stops sign-in and the access code. '+
-    "Saved work stays on their device.</p></div>");
+    '<p class="acct-note">Open school shows report cards on this device. '+
+    "Their saved records stay on their device. "+
+    'Suspending stops sign-in and the access code.</p></div>');
   document.getElementById("detailBackBtn").addEventListener("click",renderOwner);
+  document.getElementById("openSchoolBtn").addEventListener("click",
+    function(){openAsOwner(sc.name);});
   document.getElementById("correctIdentityBtn").addEventListener("click",
     function(){showCorrectIdentity(sc);});
   var resend=document.getElementById("resendInviteBtn");
