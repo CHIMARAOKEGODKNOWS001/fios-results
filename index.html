@@ -1384,7 +1384,8 @@ function unlock(entry,remember,opts){
     try{ localStorage.setItem(UNLOCK_KEY,JSON.stringify(
       {label:entry.label,expiry:entry.expiry,hash:entry.hash,
        server:!!entry.server,schoolName:entry.schoolName||"",
-       kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot})); }catch(err){}
+       kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot,
+       account:!!entry.account,schoolId:entry.schoolId||null})); }catch(err){}
   }
   if(opts.viaCode) resetPinAttempts();
   document.body.classList.remove("locked");
@@ -1437,6 +1438,7 @@ window.__fiosLockApp=function(){
     localStorage.removeItem(UNLOCK_KEY);
     localStorage.removeItem(PASSKEY_KEY);
     localStorage.removeItem(PIN_KEY);
+    localStorage.removeItem("fios-results-session-v1");
   }catch(err){}
   rememberedEntry=null;
   window.__fiosAccessEntry=null;
@@ -1464,6 +1466,12 @@ try{
   if(raw){
     var stored=JSON.parse(raw);
     var entry=stored&&stored.hash?findByHash(String(stored.hash)):null;
+    if(!entry&&stored&&stored.account&&stored.hash&&stored.label){
+      entry={label:String(stored.label),expiry:stored.expiry||null,
+        hash:String(stored.hash),server:true,account:true,
+        schoolId:stored.schoolId||null,schoolName:stored.schoolName||"",
+        kind:stored.kind||"active",isTrial:!!stored.isTrial,isPilot:false};
+    }
     if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
       entry={label:String(stored.label),expiry:stored.expiry||null,
         hash:String(stored.hash),server:true,schoolName:stored.schoolName||"",
@@ -1647,6 +1655,13 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
     showError(WRONG_MSG);
   });
 });
+/* Account sign-in (owner/proprietor) unlocks the same way a code does.
+   The entry carries the school and its subscription expiry, so the
+   header status, grace rules and quick unlock all keep working. */
+window.__fiosAccountUnlock=function(entry){
+  if(!entry)return;
+  unlock(entry,true,{viaCode:true,promptSetup:true});
+};
 /* Trial/payment success updates status immediately — no retyping the
    code. Only non-secret metadata is stored (hash, never plaintext). */
 window.__fiosRememberAccess=function(info){
@@ -1925,7 +1940,9 @@ overlay.addEventListener("click",function(e){if(e.target===overlay)closeSub();})
 document.getElementById("subTabTrial").addEventListener("click",function(){switchTab("trial");});
 document.getElementById("subTabPay").addEventListener("click",function(){switchTab("pay");});
 function apiPost(path,body){
-  return fetch(API+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})
+  var headers={"content-type":"application/json"};
+  if(window.__fiosSessionToken){var t=window.__fiosSessionToken();if(t)headers.authorization="Bearer "+t;}
+  return fetch(API+path,{method:"POST",headers:headers,body:JSON.stringify(body)})
     .then(function(r){return r.json().catch(function(){return{};}).then(function(data){
       if(!r.ok)throw new Error((data.error&&data.error.message)||"Something went wrong. Please try again.");
       return data;});});
@@ -2023,7 +2040,8 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     email:document.getElementById("payEmail").value.trim(),
     planChoice:payPlan(),
     studentCount:students>0?students:null,
-    existingCode:existingCode||null
+    existingCode:existingCode||null,
+    resultsSchoolId:window.__fiosPaySchoolId||null
   }).then(function(intent){
     return loadPaystack().then(function(){
       btn.disabled=false;btn.textContent="Pay by transfer, card or USSD";
@@ -6801,5 +6819,859 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 }
 })();
 </script>
+<!-- FIOS Results accounts (20 Dec 2026, same shape as FIOS Fees):
+     Chimaraoke signs in as owner, adds a school and sends an invite
+     link. The proprietor opens the link, sets their own password and
+     owns the school. Access codes still work as a fallback. Report
+     records stay on the school's device; the account controls access
+     and the subscription. -->
+<style>
+#accountOverlay{position:fixed;inset:0;z-index:140;background:var(--bg);overflow:auto}
+#accountOverlay[hidden]{display:none}
+.acct-wrap{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+.acct-card{max-width:460px;margin:5vh auto 0;background:var(--panel);color:var(--ink);
+  border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:20px;
+  padding:28px 24px 22px;box-shadow:0 14px 40px rgba(16,24,40,.13)}
+.acct-card h2{margin:0 0 8px;font-size:1.45rem;line-height:1.2}
+.acct-card .acct-sub{color:var(--muted);line-height:1.55;margin:0 0 18px}
+.acct-card label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px}
+.acct-card input[type=text],.acct-card input[type=email],.acct-card input[type=password],
+.acct-card input[type=tel],.acct-card input[type=search]{display:block;width:100%;margin-top:6px;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;
+  padding:13px 14px;font-size:1.05rem;min-height:54px;box-sizing:border-box}
+.acct-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);color:#fff;
+  border-radius:12px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:58px}
+.acct-primary:disabled{opacity:.7}
+.acct-ghost{width:100%;background:var(--panel);border:1.5px solid var(--line);color:var(--ink);
+  border-radius:12px;padding:13px 18px;font-size:1rem;font-weight:800;min-height:54px;margin-top:10px}
+.acct-danger{width:100%;background:var(--danger-bg);border:1.5px solid var(--danger);
+  color:var(--danger);border-radius:12px;padding:13px 18px;font-size:1rem;font-weight:800;
+  min-height:54px;margin-top:10px}
+.acct-error{display:none;background:var(--danger-bg);color:var(--danger);
+  border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:700;
+  margin-top:14px;line-height:1.45}
+.acct-error.show{display:block}
+.acct-note{color:var(--muted);font-size:.92rem;line-height:1.5;margin:14px 0 0}
+.acct-link{background:none;border:0;color:var(--blue);font-weight:800;font-size:.98rem;
+  padding:10px 4px;min-height:44px}
+html[data-theme="dark"] .acct-link{color:#7db3ff}
+.acct-hero{background:linear-gradient(150deg,var(--navy) 0%,#0a2f73 58%,var(--blue) 135%);
+  color:#fff;border-radius:22px;padding:24px 22px;margin-bottom:16px}
+.acct-hero .eyebrow{margin:0 0 6px;font-size:.82rem;font-weight:900;letter-spacing:.12em;
+  text-transform:uppercase;color:#bcd6ff}
+.acct-hero h2{margin:0;font-size:1.7rem;line-height:1.15}
+.acct-hero p{margin:8px 0 0;color:#dbe9ff;line-height:1.5}
+.acct-hero-row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.acct-hero .acct-signout{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.55);
+  color:#fff;border-radius:999px;padding:9px 16px;font-weight:800;min-height:44px}
+.acct-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+@media (min-width:760px){.acct-tiles{grid-template-columns:repeat(4,1fr)}}
+.acct-tile{text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  border-radius:18px;padding:18px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-tile b{display:block;font-size:1.65rem;line-height:1.1}
+.acct-tile span{display:block;font-weight:800;margin-top:4px}
+.acct-tile small{display:block;color:var(--muted);margin-top:2px}
+.acct-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.acct-tab{flex:1 1 auto;min-height:52px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--panel);color:var(--ink);font-weight:800;padding:10px 14px}
+.acct-tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.acct-search{width:100%;border:2px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:12px;padding:13px 14px;font-size:1.02rem;min-height:54px;box-sizing:border-box;
+  margin-bottom:12px}
+.acct-filters{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin:0 0 12px;
+  padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.acct-filters::-webkit-scrollbar{display:none}
+.acct-chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:42px;
+  border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:999px;padding:8px 14px;font-size:.92rem;font-weight:800;white-space:nowrap;
+  box-shadow:0 1px 3px rgba(16,24,40,.05);transition:background .15s,border-color .15s,color .15s}
+.acct-chip:hover{border-color:var(--blue)}
+.acct-chip:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);
+  outline-offset:2px}
+.acct-chip.active{background:var(--blue);border-color:var(--blue);color:#fff;
+  box-shadow:0 6px 16px rgba(7,87,232,.28)}
+.acct-chip-dot{flex:none;width:8px;height:8px;border-radius:50%}
+.acct-chip-dot.active{background:var(--ok)}
+.acct-chip-dot.suspended{background:var(--danger)}
+.acct-chip-dot.waiting{background:var(--warn-ink)}
+.acct-chip.active .acct-chip-dot{background:#fff}
+.acct-chip-count{font-size:.8rem;font-weight:900;line-height:1;border-radius:999px;
+  padding:4px 8px;background:var(--auto);color:var(--muted)}
+.acct-chip.active .acct-chip-count{background:rgba(255,255,255,.24);color:#fff}
+@media (max-width:480px){.acct-filters{gap:6px}
+  .acct-chip{min-height:40px;padding:7px 11px;font-size:.87rem;gap:6px}
+  .acct-chip-count{padding:3px 7px}}
+.acct-list{display:grid;gap:10px}
+.acct-row{display:flex;gap:12px;align-items:center;text-align:left;width:100%;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;
+  padding:16px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-row .grow{flex:1;min-width:0}
+.acct-row b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.acct-row span{display:block;color:var(--muted);font-size:.92rem;line-height:1.45;overflow-wrap:anywhere}
+.acct-pill{flex:none;border:1.5px solid var(--ok);color:var(--ok);background:var(--auto);
+  border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:900;white-space:nowrap}
+.acct-pill.warn{border-color:var(--warn-ink);color:var(--warn-ink);background:var(--warn-bg)}
+.acct-pill.bad{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
+.acct-panel{background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.acct-panel h3{margin:0 0 6px;font-size:1.2rem}
+.acct-panel p{color:var(--muted);line-height:1.55;margin:0 0 12px}
+.acct-panel label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px}
+.acct-panel input{display:block;width:100%;margin-top:6px;border:2px solid var(--line);
+  background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;
+  font-size:1.05rem;min-height:54px;box-sizing:border-box}
+.acct-facts{display:grid;gap:8px;margin:0 0 16px}
+.acct-facts div{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);
+  padding-bottom:8px}
+.acct-facts dt{color:var(--muted);font-weight:700}
+.acct-facts dd{margin:0;font-weight:800;text-align:right;overflow-wrap:anywhere}
+.acct-actions{display:grid;gap:10px}
+@media (min-width:760px){.acct-actions{grid-template-columns:1fr 1fr}
+  .acct-actions .wide{grid-column:1/-1}}
+.acct-empty{background:var(--panel);border:1px dashed var(--line);border-radius:16px;
+  padding:22px;text-align:center;color:var(--muted);line-height:1.55}
+.acct-money-row{display:flex;justify-content:space-between;gap:14px;background:var(--panel);
+  border:1px solid var(--line);border-radius:16px;padding:16px}
+.acct-money-row b{overflow-wrap:anywhere}
+.acct-money-row span{display:block;color:var(--muted);font-size:.9rem}
+.acct-money-amt{font-weight:900;font-size:1.1rem;white-space:nowrap}
+.gate-signin{display:grid;gap:10px;margin-bottom:16px}
+.gate-signin .gate-primary{margin:0}
+@media print{#accountOverlay{display:none !important}}
+</style>
+<div id="accountOverlay" role="dialog" aria-modal="true" aria-label="FIOS Results account" hidden>
+  <div class="acct-wrap" id="accountWrap"></div>
+</div>
+<script>
+(function(){
+"use strict";
+var API="https://fios-fees-api.rcfunical.workers.dev";
+var SUPABASE_URL="https://katuezxglczgedmvfetk.supabase.co";
+var SUPABASE_ANON_KEY="sb_publishable_fxRaBUBmRz3Jh_zL-aDSUA__-tm5wnp";
+var SESSION_KEY="fios-results-session-v1";
+var overlay=document.getElementById("accountOverlay");
+var wrap=document.getElementById("accountWrap");
+var session=null;
+try{session=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch(e){session=null;}
+var me=null, ownerData=null, ownerTab="overview", ownerQuery="", ownerSchoolFilter="all";
+var inviteToken=null;
+try{inviteToken=new URLSearchParams(location.search).get("resultsInvite");}catch(e){}
+
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function naira(n){return "₦"+Number(n||0).toLocaleString("en-NG");}
+function fmtDate(iso){if(!iso)return "";var m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var p=String(iso).slice(0,10).split("-");if(p.length<3)return String(iso);
+  return parseInt(p[2],10)+" "+m[parseInt(p[1],10)-1]+" "+p[0];}
+function saveSession(){try{
+  if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));
+  else localStorage.removeItem(SESSION_KEY);}catch(e){}}
+window.__fiosSessionToken=function(){return session&&session.accessToken?session.accessToken:null;};
+function authRequest(path,body){
+  return fetch(SUPABASE_URL+path,{method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},
+    body:JSON.stringify(body||{})})
+  .then(function(r){return r.json().catch(function(){return{};}).then(function(data){
+    if(!r.ok)throw new Error(data.error_description||data.msg||data.message||
+      "Sign-in failed. Check the email and password and try again.");
+    return data;});})
+  .then(function(data){
+    if(data.access_token){
+      session={accessToken:data.access_token,refreshToken:data.refresh_token,
+        expiresAt:Date.now()+(data.expires_in||3600)*1000,
+        user:data.user?{id:data.user.id,email:data.user.email}:
+          (session&&session.user)||null};
+      saveSession();renderGateAccount();
+    }
+    return data;});
+}
+function refreshSession(){
+  if(!session||!session.refreshToken)return Promise.reject(new Error("signed out"));
+  return authRequest("/auth/v1/token?grant_type=refresh_token",
+    {refresh_token:session.refreshToken});
+}
+function api(method,path,body,isRetry){
+  var headers={"content-type":"application/json"};
+  if(session&&session.accessToken)headers.authorization="Bearer "+session.accessToken;
+  return fetch(API+path,{method:method,headers:headers,
+    body:body==null?undefined:JSON.stringify(body)})
+  .then(function(r){
+    if(r.status===401&&!isRetry&&session){
+      return refreshSession().then(function(){return api(method,path,body,true);});
+    }
+    return r.json().catch(function(){return{};}).then(function(data){
+      if(!r.ok){
+        var err=new Error((data.error&&data.error.message)||
+          "Something went wrong. Please try again.");
+        err.code=data.error&&data.error.code;err.status=r.status;throw err;
+      }
+      return data;});
+  });
+}
+function signOut(){
+  var done=function(){session=null;me=null;ownerData=null;saveSession();
+    renderGateAccount();closeAccount();};
+  if(!session){done();return;}
+  fetch(SUPABASE_URL+"/auth/v1/logout",{method:"POST",
+    headers:{"apikey":SUPABASE_ANON_KEY,
+      "Authorization":"Bearer "+session.accessToken}}).then(done,done);
+}
+function openAccount(html){wrap.innerHTML=html;overlay.hidden=false;window.scrollTo(0,0);}
+function closeAccount(){overlay.hidden=true;wrap.innerHTML="";}
+function errorHtml(msg){return '<p class="acct-error show" role="alert">'+esc(msg)+"</p>";}
+function setError(id,msg){var el=document.getElementById(id);
+  if(el){el.textContent=msg||"";el.classList.toggle("show",!!msg);}}
+
+
+/* ---------- Gate entry: sign in sits above the access code ---------- */
+function renderGateAccount(){
+  var form=document.getElementById("accessForm");
+  if(!form)return;
+  var box=document.getElementById("gateAccountBox");
+  if(!box){
+    box=document.createElement("div");
+    box.id="gateAccountBox";box.className="gate-signin";
+    var anchor=form.querySelector(".gate-invite");
+    form.insertBefore(box,anchor||null);
+  }
+  var email=session&&session.user&&session.user.email;
+  box.innerHTML=(email
+    ?'<button class="gate-primary" id="gateContinueBtn" type="button">Continue as '+esc(email)+"</button>"
+    :'<button class="gate-primary" id="gateSignInBtn" type="button">Sign in with email</button>')+
+    '<p class="gate-note" style="margin:0">Proprietors and the FIOS-GRID owner sign in here. '+
+    "Your access code below still works.</p>"+
+    '<div class="gate-or" aria-hidden="true"><span>Or use your access code</span></div>';
+  var signIn=document.getElementById("gateSignInBtn");
+  if(signIn)signIn.addEventListener("click",function(){showSignIn();});
+  var cont=document.getElementById("gateContinueBtn");
+  if(cont)cont.addEventListener("click",function(){
+    cont.disabled=true;cont.textContent="Opening…";
+    enterAccount().catch(function(err){
+      cont.disabled=false;renderGateAccount();showSignIn(err.message);});
+  });
+  /* Settings → Access account button */
+  var toolbar=document.querySelector("#subscribeBtn");
+  if(toolbar&&toolbar.parentNode&&!document.getElementById("accountBtn")){
+    var btn=document.createElement("button");
+    btn.className="btn";btn.id="accountBtn";btn.type="button";
+    toolbar.parentNode.appendChild(btn);
+    btn.addEventListener("click",function(){
+      if(session)enterAccount().catch(function(err){showSignIn(err.message);});
+      else showSignIn();
+    });
+  }
+  var accountBtn=document.getElementById("accountBtn");
+  if(accountBtn)accountBtn.textContent=email?"My account ("+email+")":"Sign in with email";
+}
+
+function showSignIn(message,prefillEmail,afterSignIn){
+  openAccount('<div class="acct-card"><h2>Sign in</h2>'+
+    '<p class="acct-sub">Use the email and password for your school. '+
+    "The FIOS-GRID owner signs in here too.</p>"+
+    '<form id="acctSignInForm" novalidate>'+
+    '<label>Email<input id="acctEmail" type="email" autocomplete="email" value="'+
+      esc(prefillEmail||"")+'" placeholder="you@example.com"></label>'+
+    '<label>Password<input id="acctPassword" type="password" '+
+      'autocomplete="current-password" placeholder="Your password"></label>'+
+    '<button class="acct-primary" id="acctSignInBtn" type="submit">Sign in</button>'+
+    '<p class="acct-error" id="acctSignInError" role="alert"></p></form>'+
+    '<p class="acct-note">New school? Ask FIOS-GRID for an invite link, '+
+    "or use your access code on the first screen.</p>"+
+    '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
+  if(message)setError("acctSignInError",message);
+  document.getElementById("acctBackBtn").addEventListener("click",closeAccount);
+  document.getElementById("acctSignInForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var btn=document.getElementById("acctSignInBtn");
+    var email=document.getElementById("acctEmail").value.trim();
+    var password=document.getElementById("acctPassword").value;
+    if(!email||!password){setError("acctSignInError","Enter your email and password.");return;}
+    btn.disabled=true;btn.textContent="Signing in…";setError("acctSignInError","");
+    authRequest("/auth/v1/token?grant_type=password",
+      {email:email,password:password})
+    .then(function(){
+      if(afterSignIn)return afterSignIn();
+      return enterAccount();
+    })
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Sign in";
+      setError("acctSignInError",err.message);});
+  });
+  var emailInput=document.getElementById("acctEmail");
+  if(emailInput&&!prefillEmail)emailInput.focus();
+}
+
+/* ---------- Invite landing: set your own password ---------- */
+function showInvite(token){
+  openAccount('<div class="acct-card"><h2>Your invite</h2>'+
+    '<p class="acct-sub">Checking your invite link…</p></div>');
+  api("GET","/api/results/invites/"+encodeURIComponent(token))
+  .then(function(info){
+    openAccount('<div class="acct-card"><h2>Welcome to '+esc(info.schoolName)+"</h2>"+
+      '<p class="acct-sub">You are invited as proprietor of <b>'+
+      esc(info.schoolName)+'</b> on FIOS Results ('+esc(info.emailHint)+
+      "). Set your own password to own the school.</p>"+
+      '<form id="acctInviteForm" novalidate>'+
+      '<label>Your name<input id="acctInviteName" type="text" autocomplete="name" '+
+        'placeholder="Your full name"></label>'+
+      '<label>Choose a password<input id="acctInvitePassword" type="password" '+
+        'autocomplete="new-password" placeholder="At least 10 characters"></label>'+
+      '<label>Enter the password again<input id="acctInvitePassword2" type="password" '+
+        'autocomplete="new-password" placeholder="Same password"></label>'+
+      '<button class="acct-primary" id="acctInviteBtn" type="submit">Set password and join</button>'+
+      '<p class="acct-error" id="acctInviteError" role="alert"></p></form>'+
+      '<p class="acct-note">This link works once and ends '+
+      esc(fmtDate(info.expiresAt))+". Your report records stay on your device.</p>"+
+      '<button class="acct-ghost" id="acctInviteBack" type="button">Back</button></div>');
+    document.getElementById("acctInviteBack").addEventListener("click",closeAccount);
+    document.getElementById("acctInviteForm").addEventListener("submit",function(e){
+      e.preventDefault();
+      var btn=document.getElementById("acctInviteBtn");
+      var name=document.getElementById("acctInviteName").value.trim();
+      var password=document.getElementById("acctInvitePassword").value;
+      var password2=document.getElementById("acctInvitePassword2").value;
+      if(password.length<10){setError("acctInviteError","Choose a password of at least 10 characters.");return;}
+      if(password!==password2){setError("acctInviteError","The two passwords do not match. Enter them again.");return;}
+      btn.disabled=true;btn.textContent="Creating your account…";
+      setError("acctInviteError","");
+      api("POST","/api/results/invites/claim",
+        {token:token,password:password,name:name})
+      .then(function(claimed){
+        return authRequest("/auth/v1/token?grant_type=password",
+          {email:claimed.email,password:password});
+      })
+      .then(function(){clearInviteParam();return enterAccount();})
+      .catch(function(err){
+        btn.disabled=false;btn.textContent="Set password and join";
+        if(err.code==="email_exists"){
+          showSignIn("An account with this email already exists. Sign in, "+
+            "and we will add this school to your account.",null,function(){
+            return api("POST","/api/results/invites/accept",{token:token})
+              .then(function(){clearInviteParam();return enterAccount();});
+          });
+          return;
+        }
+        setError("acctInviteError",err.message);});
+    });
+  })
+  .catch(function(err){
+    openAccount('<div class="acct-card"><h2>Invite not valid</h2>'+
+      errorHtml(err.message)+
+      '<p class="acct-note">Ask FIOS-GRID on WhatsApp 09161140867 for a new invite link.</p>'+
+      '<button class="acct-ghost" id="acctInviteBack" type="button">Back</button></div>');
+    document.getElementById("acctInviteBack").addEventListener("click",closeAccount);
+  });
+}
+function clearInviteParam(){
+  inviteToken=null;
+  try{history.replaceState(null,"",location.pathname);}catch(e){}
+}
+
+/* ---------- After sign-in: owner room or proprietor home ---------- */
+function enterAccount(){
+  return api("GET","/api/results/me").then(function(data){
+    me=data;
+    if(data.owner&&data.owner.isOwner)return showOwner();
+    return showProprietor();
+  });
+}
+function subscriptionPill(sub,suspended){
+  if(suspended)return '<span class="acct-pill bad">Suspended</span>';
+  if(!sub)return '<span class="acct-pill warn">No subscription</span>';
+  var cls=sub.status==="active"?"":(sub.status==="trial"?"warn":"bad");
+  return '<span class="acct-pill '+cls+'">'+esc(sub.label)+"</span>";
+}
+function subscriptionLine(sub){
+  if(!sub||sub.status==="none")return "No subscription yet";
+  var line=sub.label;
+  if(sub.expiry)line+=" · until "+fmtDate(sub.expiry);
+  if(sub.inGrace&&sub.graceDaysLeft!=null)
+    line+=" · "+sub.graceDaysLeft+" grace day"+(sub.graceDaysLeft===1?"":"s")+" left";
+  else if(sub.daysLeft!=null&&sub.daysLeft>=0)
+    line+=" · "+sub.daysLeft+" day"+(sub.daysLeft===1?"":"s")+" left";
+  return line;
+}
+function showProprietor(){
+  var schools=(me&&me.schools)||[];
+  var email=session&&session.user&&session.user.email||"";
+  var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
+    '<p class="eyebrow">FIOS Results</p><h2>Your school</h2>'+
+    "<p>"+esc(email)+"</p></div>"+
+    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div>';
+  if(me&&me.adminReady===false){
+    html+='<div class="acct-empty">FIOS Results accounts are not switched on yet. '+
+      "Use your access code for now.</div>";
+  }else if(!schools.length){
+    html+='<div class="acct-empty">No school is linked to this account yet. '+
+      "Ask FIOS-GRID for an invite link for your school.</div>";
+  }else{
+    html+='<div class="acct-list">'+schools.map(function(sc,i){
+      return '<button type="button" class="acct-row" data-open-school="'+i+'">'+
+        '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
+        esc(sc.suspended?"Suspended — contact FIOS-GRID on WhatsApp 09161140867":
+          subscriptionLine(sc.subscription))+
+        (sc.term?" · "+esc(sc.term):"")+"</span></span>"+
+        subscriptionPill(sc.subscription,sc.suspended)+"</button>";
+    }).join("")+"</div>"+
+    '<p class="acct-note">Tap your school to open report cards. '+
+    "Your records stay on this device, so keep your backup safe.</p>";
+  }
+  openAccount(html);
+  document.getElementById("acctSignOut").addEventListener("click",signOut);
+  wrap.querySelectorAll("[data-open-school]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      openSchool(schools[Number(btn.getAttribute("data-open-school"))]);
+    });
+  });
+}
+function openSchool(sc){
+  if(!sc)return;
+  if(sc.suspended){
+    openAccount('<div class="acct-card"><h2>'+esc(sc.name)+"</h2>"+
+      errorHtml("This school is suspended on FIOS Results. Please contact "+
+        "FIOS-GRID on WhatsApp 09161140867.")+
+      '<p class="acct-note">Your saved work stays on this device.</p>'+
+      '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
+    document.getElementById("acctBackBtn").addEventListener("click",showProprietor);
+    return;
+  }
+  var sub=sc.subscription||{};
+  if(sub.status==="expired"||sub.status==="none"||sub.status==="suspended"){
+    openAccount('<div class="acct-card"><h2>'+esc(sc.name)+"</h2>"+
+      '<p class="acct-sub">Payment is due for this school. Pay one term '+
+      "to open report cards again. Your saved work stays on this device.</p>"+
+      '<button class="acct-primary" id="acctPayBtn" type="button">Pay subscription</button>'+
+      '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
+    document.getElementById("acctBackBtn").addEventListener("click",showProprietor);
+    document.getElementById("acctPayBtn").addEventListener("click",function(){
+      payForSchool(sc);});
+    return;
+  }
+  closeAccount();
+  if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
+    label:sc.name,schoolName:sc.name,expiry:sub.expiry||null,
+    kind:sub.status==="trial"?"trial":"active",
+    hash:"account:"+sc.id,server:true,account:true,schoolId:sc.id,
+    isTrial:sub.status==="trial"});
+}
+function payForSchool(sc){
+  window.__fiosPaySchoolId=sc.id;
+  closeAccount();
+  var schoolInput=document.getElementById("paySchool");
+  var emailInput=document.getElementById("payEmail");
+  if(schoolInput)schoolInput.value=sc.name;
+  if(emailInput&&session&&session.user)emailInput.value=session.user.email||"";
+  if(window.__fiosOpenSubscribe)window.__fiosOpenSubscribe("pay");
+}
+
+/* ---------- Owner control room ---------- */
+function showOwner(){
+  openAccount('<div class="acct-hero"><p class="eyebrow">FIOS Results owner</p>'+
+    "<h2>Loading…</h2></div>");
+  return api("GET","/api/results/owner/dashboard").then(function(data){
+    ownerData=data;renderOwner();
+  }).catch(function(err){
+    openAccount('<div class="acct-card"><h2>Could not load</h2>'+
+      errorHtml(err.message)+
+      '<button class="acct-primary" id="acctRetry" type="button" style="margin-top:14px">Try again</button>'+
+      '<button class="acct-ghost" id="acctSignOut" type="button">Sign out</button></div>');
+    document.getElementById("acctRetry").addEventListener("click",showOwner);
+    document.getElementById("acctSignOut").addEventListener("click",signOut);
+  });
+}
+function ownerTile(tab,big,label,small){
+  return '<button type="button" class="acct-tile" data-owner-tile="'+tab+'"><b>'+
+    esc(big)+"</b><span>"+esc(label)+"</span><small>"+esc(small)+"</small></button>";
+}
+function renderOwner(){
+  var d=ownerData,t=d.totals;
+  var name=(d.owner&&d.owner.name)||"Chimaraoke";
+  var tabs=[["overview","Overview"],["schools","Schools"],["people","People"],["money","Money"]];
+  var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
+    '<p class="eyebrow">FIOS Results owner</p><h2>Welcome, '+esc(name)+"</h2>"+
+    "<p>Every school, every person, the money. Tap to control.</p></div>"+
+    '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div>'+
+    '<div class="acct-tiles">'+
+    ownerTile("schools",t.schools,"Schools",t.schoolsSuspended+" suspended")+
+    ownerTile("people",t.people,"People",t.pendingInvites+" invites waiting")+
+    ownerTile("money",naira(t.subscriptionPaidNgn),"Paid to FIOS-GRID","subscriptions")+
+    ownerTile("schools",t.schoolsTrial+t.schoolsActive,"On trial or active",
+      t.schoolsPaymentDue+" payment due")+
+    "</div>"+
+    '<nav class="acct-tabs" aria-label="Owner">'+tabs.map(function(x){
+      return '<button type="button" class="acct-tab'+
+        (ownerTab===x[0]?" active":"")+'" data-owner-tab="'+x[0]+'">'+x[1]+"</button>";
+    }).join("")+"</nav>"+
+    '<div id="ownerBody"></div>'+addSchoolHtml()+
+    '<div class="acct-panel"><h3>Report cards</h3>'+
+    "<p>Open the calculator on this device. School records stay on each school's device.</p>"+
+    '<button class="acct-ghost" id="ownerOpenApp" type="button">Open report cards</button></div>';
+  openAccount(html);
+  document.getElementById("acctSignOut").addEventListener("click",signOut);
+  document.getElementById("ownerOpenApp").addEventListener("click",function(){
+    closeAccount();
+    if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
+      label:"Owner",schoolName:"",expiry:null,kind:"master",
+      hash:"account:owner",server:true,account:true,schoolId:null});
+  });
+  wrap.querySelectorAll("[data-owner-tab]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      ownerTab=btn.getAttribute("data-owner-tab");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
+  });
+  wrap.querySelectorAll("[data-owner-tile]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      ownerTab=btn.getAttribute("data-owner-tile");ownerQuery="";ownerSchoolFilter="all";renderOwner();});
+  });
+  bindAddSchool();
+  renderOwnerBody();
+}
+function addSchoolHtml(){
+  return '<div class="acct-panel" id="addSchoolPanel"><h3>Add a school</h3>'+
+    "<p>They own the school. You stay the owner. They get an invite link "+
+    "and set their own password. The school starts on the free 90-day trial.</p>"+
+    '<label>School name<input id="addSchoolName" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>'+
+    '<label>Town / city<input id="addSchoolTown" type="text" placeholder="e.g. Owerri"></label>'+
+    '<label>Term<input id="addSchoolTerm" type="text" placeholder="e.g. First Term 2026/2027"></label>'+
+    '<label>Proprietor name<input id="addPropName" type="text" autocomplete="name" placeholder="Proprietor full name"></label>'+
+    '<label>Proprietor email<input id="addPropEmail" type="email" autocomplete="email" placeholder="proprietor@example.com"></label>'+
+    '<label>Proprietor phone<input id="addPropPhone" type="tel" autocomplete="tel" placeholder="0803 000 0000"></label>'+
+    '<button class="acct-primary" id="addSchoolBtn" type="button">Add school and create invite</button>'+
+    '<p class="acct-error" id="addSchoolError" role="alert"></p></div>';
+}
+function bindAddSchool(){
+  var btn=document.getElementById("addSchoolBtn");
+  if(!btn)return;
+  btn.addEventListener("click",function(){
+    var input={
+      name:document.getElementById("addSchoolName").value.trim(),
+      town:document.getElementById("addSchoolTown").value.trim(),
+      term:document.getElementById("addSchoolTerm").value.trim(),
+      proprietorName:document.getElementById("addPropName").value.trim(),
+      proprietorEmail:document.getElementById("addPropEmail").value.trim(),
+      phone:document.getElementById("addPropPhone").value.trim()};
+    if(!input.name){setError("addSchoolError","Enter the school name.");return;}
+    if(!input.proprietorName){setError("addSchoolError","Enter the proprietor's name.");return;}
+    if(!input.proprietorEmail){setError("addSchoolError","Enter the proprietor's email address. The invite goes there.");return;}
+    btn.disabled=true;btn.textContent="Adding school…";setError("addSchoolError","");
+    api("POST","/api/results/owner/schools",input)
+    .then(function(result){
+      return api("GET","/api/results/owner/dashboard").then(function(data){
+        ownerData=data;ownerTab="schools";ownerQuery="";ownerSchoolFilter="all";renderOwner();
+        showInviteReady(result);
+      });
+    })
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Add school and create invite";
+      setError("addSchoolError",err.message);});
+  });
+}
+function inviteLinkOf(result){
+  var inv=(result&&result.invite)||{};
+  if(inv.inviteToken)
+    return location.origin+location.pathname+"?resultsInvite="+inv.inviteToken;
+  return inv.inviteUrl||"";
+}
+function showInviteReady(result){
+  var link=inviteLinkOf(result);
+  var prop=(result&&result.proprietor)||{};
+  var school=(result&&result.school)||{};
+  var message="Hello "+(prop.name||"")+", your school "+(school.name||"")+
+    " is ready on FIOS Results. Open this link within 7 days and set your "+
+    "password to own your school: "+link;
+  openAccount('<div class="acct-card"><h2>Proprietor invite ready</h2>'+
+    '<p class="acct-sub">Send this link to <b>'+esc(prop.name||prop.email||"")+
+    "</b> for <b>"+esc(school.name||"")+"</b>. They set their own password. "+
+    "The link works once and ends in 7 days."+
+    (result.invite&&result.invite.emailSent?" We also emailed it.":"")+"</p>"+
+    '<label>Invite link<input id="inviteLinkBox" type="text" readonly value="'+esc(link)+'"></label>'+
+    (result.accessCode
+      ?'<label>Fallback access code<input type="text" readonly value="'+esc(result.accessCode)+'"></label>'+
+       '<p class="acct-note">Save this code too. It also opens the school if they cannot sign in.</p>'
+      :"")+
+    '<button class="acct-primary" id="copyInviteBtn" type="button">Copy invite link</button>'+
+    '<a class="acct-ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" '+
+      'target="_blank" rel="noopener" href="https://wa.me/'+
+      (prop.phone?String(prop.phone).replace(/[^0-9]/g,"").replace(/^0/,"234"):"")+
+      "?text="+encodeURIComponent(message)+'">Send on WhatsApp</a>'+
+    '<button class="acct-ghost" id="inviteDoneBtn" type="button">Done</button></div>');
+  document.getElementById("copyInviteBtn").addEventListener("click",function(){
+    var box=document.getElementById("inviteLinkBox");
+    box.select();
+    var done=function(){document.getElementById("copyInviteBtn").textContent="Copied";};
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(link).then(done,function(){document.execCommand("copy");done();});
+    else{document.execCommand("copy");done();}
+  });
+  document.getElementById("inviteDoneBtn").addEventListener("click",renderOwner);
+}
+function ownerSearchHtml(placeholder){
+  return '<input type="search" id="ownerSearch" class="acct-search" placeholder="'+
+    esc(placeholder)+'" value="'+esc(ownerQuery)+'">';
+}
+function bindOwnerSearch(){
+  var el=document.getElementById("ownerSearch");
+  if(!el)return;
+  el.addEventListener("input",function(){
+    ownerQuery=el.value;renderOwnerBody(true);});
+}
+/* School status for the filter chips: suspended wins, then a school
+   whose proprietor has not joined yet is waiting on its invite (the
+   same condition that offers "Send proprietor invite"), the rest are
+   active. Every school lands in exactly one chip besides All. */
+function schoolStatusKey(sc){
+  if(sc.suspended)return "suspended";
+  if(!sc.legacy&&!sc.proprietors)return "waiting";
+  return "active";
+}
+function schoolFiltersHtml(counts){
+  var chips=[["all","All"],["active","Active"],["suspended","Suspended"],
+    ["waiting","Waiting invite"]];
+  return '<div class="acct-filters" role="group" aria-label="Filter schools by status">'+
+    chips.map(function(chip){
+      var key=chip[0],on=ownerSchoolFilter===key;
+      return '<button type="button" class="acct-chip'+(on?" active":"")+
+        '" data-school-filter="'+key+'" aria-pressed="'+on+'">'+
+        (key==="all"?"":'<span class="acct-chip-dot '+key+'" aria-hidden="true"></span>')+
+        chip[1]+'<span class="acct-chip-count">'+counts[key]+"</span></button>";
+    }).join("")+"</div>";
+}
+function renderOwnerBody(keepFocus,focusFilter){
+  var body=document.getElementById("ownerBody");
+  if(!body||!ownerData)return;
+  var d=ownerData,q=ownerQuery.toLowerCase();
+  var html="";
+  if(ownerTab==="overview"){
+    html+='<div class="acct-panel"><h3>Today</h3><p>'+
+      d.totals.schools+" schools. "+d.totals.people+" people. "+
+      naira(d.totals.subscriptionPaidNgn)+" paid to FIOS-GRID. "+
+      d.totals.pendingInvites+" invites waiting.</p></div>";
+    html+=recentMoneyHtml(d);
+  }else if(ownerTab==="schools"){
+    html+=ownerSearchHtml("Search school, proprietor, phone…");
+    var searched=d.schools.filter(function(sc){
+      return !q||(sc.name+" "+sc.proprietorName+" "+sc.proprietorEmail+" "+
+        sc.phone+" "+sc.town).toLowerCase().indexOf(q)>-1;});
+    /* Chip counts follow the search, so each count is exactly what
+       tapping that chip will show. */
+    var counts={all:searched.length,active:0,suspended:0,waiting:0};
+    searched.forEach(function(sc){counts[schoolStatusKey(sc)]++;});
+    html+=schoolFiltersHtml(counts);
+    var schools=ownerSchoolFilter==="all"?searched
+      :searched.filter(function(sc){
+        return schoolStatusKey(sc)===ownerSchoolFilter;});
+    html+=schools.length?'<div class="acct-list">'+schools.map(function(sc){
+      return '<button type="button" class="acct-row" data-school-id="'+esc(sc.id)+'">'+
+        '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
+        esc([sc.proprietorName,sc.town,subscriptionLine(sc.subscription)]
+          .filter(Boolean).join(" · "))+"</span></span>"+
+        subscriptionPill(sc.subscription,sc.suspended)+"</button>";
+    }).join("")+"</div>"
+      :(d.schools.length
+        ?'<div class="acct-empty">No school matches this search and filter. '+
+          "Try another search, or tap All.</div>"
+        :'<div class="acct-empty">No school found. Add one below.</div>');
+  }else if(ownerTab==="people"){
+    html+=ownerSearchHtml("Search name or email…");
+    var people=d.people.filter(function(person){
+      return !q||(person.name+" "+person.email).toLowerCase().indexOf(q)>-1;});
+    html+=people.length?'<div class="acct-list">'+people.map(function(person){
+      var where=person.schools.map(function(x){
+        return x.schoolName+" ("+x.role+")";}).join(", ");
+      var note=person.status==="suspended"
+        ?"Suspended · disappears in "+person.disappearsInDays+" days"
+        :where;
+      return '<button type="button" class="acct-row" data-user-id="'+esc(person.userId)+'">'+
+        '<span class="grow"><b>'+esc(person.name||person.email)+"</b><span>"+
+        esc(person.email+" · "+note)+"</span></span>"+
+        (person.status==="suspended"
+          ?'<span class="acct-pill bad">Suspended</span>'
+          :'<span class="acct-pill">Active</span>')+"</button>";
+    }).join("")+"</div>"
+      :'<div class="acct-empty">No person found yet. People appear when a proprietor joins.</div>';
+    if(d.pendingInvites.length){
+      html+='<div class="acct-panel" style="margin-top:14px"><h3>Invites waiting</h3>'+
+        d.pendingInvites.map(function(inv){
+          return "<p><b>"+esc(inv.email)+"</b> · "+esc(inv.schoolName)+
+            " · ends "+esc(fmtDate(inv.expiresAt))+"</p>";}).join("")+"</div>";
+    }
+  }else if(ownerTab==="money"){
+    html+='<div class="acct-panel"><h3>'+naira(d.totals.subscriptionPaidNgn)+"</h3>"+
+      "<p>Subscriptions paid to FIOS-GRID.</p></div>"+recentMoneyHtml(d);
+  }
+  body.innerHTML=html;
+  bindOwnerSearch();
+  body.querySelectorAll("[data-school-filter]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      ownerSchoolFilter=btn.getAttribute("data-school-filter");
+      renderOwnerBody(false,true);});
+  });
+  if(keepFocus){
+    var search=document.getElementById("ownerSearch");
+    if(search){search.focus();
+      try{search.setSelectionRange(search.value.length,search.value.length);}catch(e){}}
+  }
+  if(focusFilter){
+    var chip=body.querySelector('[data-school-filter="'+ownerSchoolFilter+'"]');
+    if(chip)chip.focus();
+  }
+  body.querySelectorAll("[data-school-id]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var sc=ownerData.schools.find(function(x){
+        return x.id===btn.getAttribute("data-school-id");});
+      if(sc)showSchoolDetail(sc);});
+  });
+  body.querySelectorAll("[data-user-id]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var person=ownerData.people.find(function(x){
+        return x.userId===btn.getAttribute("data-user-id");});
+      if(person)showPersonDetail(person);});
+  });
+}
+function recentMoneyHtml(d){
+  if(!d.recentMoney.length)
+    return '<div class="acct-empty">No subscription payment yet.</div>';
+  return '<div class="acct-list">'+d.recentMoney.map(function(pay){
+    return '<div class="acct-money-row"><div><b>'+esc(pay.schoolName||"FIOS Results")+
+      "</b><span>Subscription · "+esc(fmtDate(pay.at))+"</span></div>"+
+      '<div class="acct-money-amt">'+naira(pay.amountNgn)+"</div></div>";
+  }).join("")+"</div>";
+}
+function factsHtml(rows){
+  return '<dl class="acct-facts">'+rows.filter(function(r){return r[1];})
+    .map(function(r){return "<div><dt>"+esc(r[0])+"</dt><dd>"+esc(r[1])+"</dd></div>";})
+    .join("")+"</dl>";
+}
+function showSchoolDetail(sc){
+  var sub=sc.subscription||{};
+  openAccount('<div class="acct-card" style="max-width:560px"><h2>'+esc(sc.name)+"</h2>"+
+    '<p class="acct-sub">'+esc(sc.suspended?"Suspended":subscriptionLine(sub))+"</p>"+
+    factsHtml([
+      ["Proprietor",sc.proprietorName],
+      ["Email",sc.proprietorEmail],
+      ["Phone",sc.phone],
+      ["Town",sc.town],
+      ["Term",sc.term],
+      ["People",String(sc.people||0)],
+      ["Paid to FIOS-GRID",naira(sc.paidNgn||0)],
+      ["Access until",sub.expiry?fmtDate(sub.expiry):""],
+      ["Joined",sc.createdAt?fmtDate(sc.createdAt):""],
+    ])+
+    '<div class="acct-actions">'+
+    (!sc.legacy&&!sc.proprietors&&!sc.suspended
+      ?'<button class="acct-primary wide" id="resendInviteBtn" type="button">Send proprietor invite</button>':"")+
+    (sc.suspended
+      ?'<button class="acct-primary wide" id="schoolReactivateBtn" type="button">Reactivate school</button>'
+      :'<button class="acct-danger wide" id="schoolSuspendBtn" type="button">Suspend school</button>')+
+    '<button class="acct-ghost wide" id="detailBackBtn" type="button">Back</button></div>'+
+    '<p class="acct-error" id="detailError" role="alert"></p>'+
+    '<p class="acct-note">Suspending stops sign-in and the access code. '+
+    "Saved work stays on their device.</p></div>");
+  document.getElementById("detailBackBtn").addEventListener("click",renderOwner);
+  var resend=document.getElementById("resendInviteBtn");
+  if(resend)resend.addEventListener("click",function(){
+    resend.disabled=true;resend.textContent="Creating invite…";
+    api("POST","/api/results/owner/schools/"+encodeURIComponent(sc.id)+
+      "/invite-proprietor",{})
+    .then(function(result){showInviteReady(result);})
+    .catch(function(err){
+      resend.disabled=false;resend.textContent="Send proprietor invite";
+      setError("detailError",err.message);});
+  });
+  var suspend=document.getElementById("schoolSuspendBtn");
+  if(suspend)suspend.addEventListener("click",function(){
+    confirmAction("Suspend "+sc.name+"?",
+      "They cannot open FIOS Results until you reactivate them. "+
+      "Their saved work stays on their device.",
+      "Yes, suspend",
+      function(){return ownerAction("/api/results/owner/schools/"+
+        encodeURIComponent(sc.id)+"/suspend");},
+      function(){showSchoolDetail(sc);});
+  });
+  var reactivate=document.getElementById("schoolReactivateBtn");
+  if(reactivate)reactivate.addEventListener("click",function(){
+    reactivate.disabled=true;reactivate.textContent="Reactivating…";
+    ownerAction("/api/results/owner/schools/"+
+      encodeURIComponent(sc.id)+"/reactivate")
+    .catch(function(err){
+      reactivate.disabled=false;reactivate.textContent="Reactivate school";
+      setError("detailError",err.message);});
+  });
+}
+function showPersonDetail(person){
+  var suspended=person.status==="suspended";
+  openAccount('<div class="acct-card" style="max-width:560px"><h2>'+
+    esc(person.name||person.email)+"</h2>"+
+    '<p class="acct-sub">'+esc(person.email)+"</p>"+
+    factsHtml([
+      ["Status",suspended?"Suspended":"Active"],
+      ["Schools",person.schools.map(function(x){
+        return x.schoolName+" ("+x.role+")";}).join(", ")],
+      ["Joined",person.joinedAt?fmtDate(person.joinedAt):""],
+      ["Disappears",suspended&&person.disappearsAt
+        ?fmtDate(person.disappearsAt)+" if still suspended":""],
+    ])+
+    '<div class="acct-actions">'+
+    (suspended
+      ?'<button class="acct-primary wide" id="userReactivateBtn" type="button">Reactivate account</button>'
+      :'<button class="acct-danger wide" id="userSuspendBtn" type="button">Suspend account</button>')+
+    '<button class="acct-ghost wide" id="detailBackBtn" type="button">Back</button></div>'+
+    '<p class="acct-error" id="detailError" role="alert"></p>'+
+    '<p class="acct-note">A suspended account disappears from FIOS Results '+
+    "after 21 days. School records and money stay safe.</p></div>");
+  document.getElementById("detailBackBtn").addEventListener("click",renderOwner);
+  var suspend=document.getElementById("userSuspendBtn");
+  if(suspend)suspend.addEventListener("click",function(){
+    confirmAction("Suspend this account?",
+      "They cannot open FIOS Results. If it stays suspended for 21 days, "+
+      "the account disappears from FIOS Results.",
+      "Yes, suspend",
+      function(){return ownerAction("/api/results/owner/users/"+
+        encodeURIComponent(person.userId)+"/suspend");},
+      function(){showPersonDetail(person);});
+  });
+  var reactivate=document.getElementById("userReactivateBtn");
+  if(reactivate)reactivate.addEventListener("click",function(){
+    reactivate.disabled=true;reactivate.textContent="Reactivating…";
+    ownerAction("/api/results/owner/users/"+
+      encodeURIComponent(person.userId)+"/reactivate")
+    .catch(function(err){
+      reactivate.disabled=false;reactivate.textContent="Reactivate account";
+      setError("detailError",err.message);});
+  });
+}
+function confirmAction(title,body,yesLabel,run,back){
+  openAccount('<div class="acct-card"><h2>'+esc(title)+"</h2>"+
+    '<p class="acct-sub">'+esc(body)+"</p>"+
+    '<button class="acct-danger" id="confirmYesBtn" type="button" style="margin-top:0">'+
+    esc(yesLabel)+"</button>"+
+    '<button class="acct-ghost" id="confirmNoBtn" type="button">Cancel</button>'+
+    '<p class="acct-error" id="confirmError" role="alert"></p></div>');
+  document.getElementById("confirmNoBtn").addEventListener("click",back);
+  document.getElementById("confirmYesBtn").addEventListener("click",function(){
+    var btn=document.getElementById("confirmYesBtn");
+    btn.disabled=true;btn.textContent="Please wait…";
+    run().catch(function(err){
+      btn.disabled=false;btn.textContent=yesLabel;
+      setError("confirmError",err.message);});
+  });
+}
+function ownerAction(path){
+  return api("POST",path,{}).then(function(){
+    return api("GET","/api/results/owner/dashboard");
+  }).then(function(data){ownerData=data;renderOwner();});
+}
+
+/* ---------- Start ---------- */
+document.addEventListener("DOMContentLoaded",function(){
+  renderGateAccount();
+  if(inviteToken)showInvite(inviteToken);
+});
+if(document.readyState!=="loading"){
+  renderGateAccount();
+  if(inviteToken)showInvite(inviteToken);
+}
+})();
+</script>
+
 </body>
 </html>
