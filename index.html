@@ -1429,7 +1429,8 @@ function unlock(entry,remember,opts){
       {label:entry.label,expiry:entry.expiry,hash:entry.hash,
        server:!!entry.server,schoolName:entry.schoolName||"",
        kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot,
-       account:!!entry.account,schoolId:entry.schoolId||null})); }catch(err){}
+       account:!!entry.account,schoolId:entry.schoolId||null,
+       schoolTown:entry.schoolTown||"",lockedIdentity:!!entry.lockedIdentity})); }catch(err){}
   }
   if(opts.viaCode) resetPinAttempts();
   document.body.classList.remove("locked");
@@ -1443,9 +1444,14 @@ function unlock(entry,remember,opts){
   if(!gateAppStarted&&typeof window.__fiosStartApp==="function"){
     gateAppStarted=true;
     window.__fiosStartApp();
-  }else if(gateAppStarted&&typeof window.__fiosPersistNow==="function"){
-    /* Back from a quick lock: work is still in memory, autosave resumes. */
-    try{ window.__fiosPersistNow(); }catch(err){}
+  }else if(gateAppStarted){
+    if(entry.account&&entry.schoolId&&
+       typeof window.__fiosApplyAccountSchool==="function"){
+      try{ window.__fiosApplyAccountSchool(entry); }catch(err){}
+    }else if(typeof window.__fiosPersistNow==="function"){
+      /* Back from a quick lock: work is still in memory, autosave resumes. */
+      try{ window.__fiosPersistNow(); }catch(err){}
+    }
   }
   if(opts.promptSetup) maybeOfferQuickSetup();
 }
@@ -1514,6 +1520,7 @@ try{
       entry={label:String(stored.label),expiry:stored.expiry||null,
         hash:String(stored.hash),server:true,account:true,
         schoolId:stored.schoolId||null,schoolName:stored.schoolName||"",
+        schoolTown:stored.schoolTown||"",lockedIdentity:!!stored.lockedIdentity,
         kind:stored.kind||"active",isTrial:!!stored.isTrial,isPilot:false};
     }
     if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
@@ -2289,9 +2296,9 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <h2>School details</h2>
       <p class="sub">Shown on report cards.</p>
       <div class="grid">
-        <div class="field"><label for="setSchool">School name</label><input id="setSchool" type="text" placeholder="Type school name"></div>
-        <div class="field"><label for="setMotto">Motto</label><input id="setMotto" type="text"></div>
-        <div class="field"><label for="setAddress">School address</label><input id="setAddress" type="text" placeholder="Street, town, state"></div>
+        <div class="field"><label for="setSchool">School name</label><input id="setSchool" type="text" placeholder="Type school name"><div class="help" id="schoolNameLockHelp" hidden>Set by FIOS-GRID.</div></div>
+        <div class="field"><label for="setMotto">Motto</label><input id="setMotto" type="text" placeholder="Your school motto"></div>
+        <div class="field"><label for="setAddress">School location</label><input id="setAddress" type="text" placeholder="Town / city"><div class="help" id="schoolLocationLockHelp" hidden>Set by FIOS-GRID.</div></div>
         <div class="field"><label for="setSession">Session</label><input id="setSession" type="text" placeholder="2026/2027"></div>
         <div class="field"><label for="setTerm">Term</label>
           <select id="setTerm"><option>First Term</option><option>Second Term</option><option>Third Term</option></select>
@@ -2770,6 +2777,7 @@ function freshState(keep){
                         keep && keep.savedResults ? keep.savedResults : []);
   var school = {
     id: keep && keep.id ? keep.id : uid("school"),
+    serverSchoolId: keep && keep.serverSchoolId ? keep.serverSchoolId : "",
     sample:false,
     settings: settings,
     grades: keep && keep.grades ? keep.grades : defaultGrades(),
@@ -2828,7 +2836,9 @@ function sampleState(keep){
     classes = [sampleClass];
     activeId = sampleClass.id;
   }
-  return ensureClasses({ id: keep && keep.id ? keep.id : uid("school"), sample:true, settings:settings,
+  return ensureClasses({ id: keep && keep.id ? keep.id : uid("school"),
+           serverSchoolId: keep && keep.serverSchoolId ? keep.serverSchoolId : "",
+           sample:true, settings:settings,
            grades: keep && keep.grades ? keep.grades : defaultGrades(),
            bands: keep && keep.bands ? keep.bands : defaultBands(),
            classes:classes, activeClassId:activeId });
@@ -2948,6 +2958,7 @@ function performUndo(){
         rootState.schools.find(function(s){return s.id===rootState.activeSchoolId;})||
         rootState.schools[0];
   rootState.activeSchoolId=state.id;
+  if(lockedSchoolEntry()) window.__fiosApplyAccountSchool(window.__fiosAccessEntry);
   persist(true);
   renderSchoolsUI();
   showView(currentView);
@@ -3265,6 +3276,7 @@ function persist(immediate){
   if(!window.__fiosAccessUnlocked) return;
   function write(){
     try{
+      if(typeof applyLockedIdentity==="function") applyLockedIdentity(state);
       if(typeof syncRoot==="function") syncRoot();
       localStorage.setItem(STORAGE_KEY, JSON.stringify({version:4,activeSchoolId:rootState.activeSchoolId,schools:rootState.schools}));
       storageOK=true;
@@ -5503,6 +5515,50 @@ function syncRoot(){
   rootState.schools.forEach(ensureClasses);
   rootState.activeSchoolId=state.id;
 }
+/* Proprietor identity lock: when Chimaraoke adds a school and invites
+   the proprietor, the school name and location he entered are fixed.
+   The proprietor sees them in Settings and on report cards, but cannot
+   change them there. The motto stays theirs to edit. Owner sign-in and
+   access-code use are not locked. */
+function lockedSchoolEntry(){
+  var e=window.__fiosAccessEntry;
+  return (e&&e.account&&e.schoolId&&e.lockedIdentity)?e:null;
+}
+function applyLockedIdentity(school){
+  var e=lockedSchoolEntry();
+  if(!e||!school||String(school.serverSchoolId||"")!==String(e.schoolId)) return false;
+  if(e.schoolName) school.settings.school=e.schoolName;
+  school.settings.address=e.schoolTown||"";
+  return true;
+}
+window.__fiosApplyAccountSchool=function(entry){
+  if(!entry||!entry.schoolId||!appStarted) return;
+  syncRoot();
+  var target=rootState.schools.find(function(s){
+    return String(s.serverSchoolId||"")===String(entry.schoolId);});
+  if(!target){
+    /* First open on this device: if there is only one local school, it
+       is this proprietor's school — keep its records and motto, and set
+       its name/location from the owner record. With several local
+       schools, claim the one already carrying this school's name;
+       otherwise start separately so records are never mixed. */
+    var only=rootState.schools.length===1?rootState.schools[0]:null;
+    var named=rootState.schools.find(function(s){
+      return !s.serverSchoolId&&entry.schoolName&&
+        String(s.settings.school||"").trim().toLowerCase()===
+        String(entry.schoolName).trim().toLowerCase();});
+    target=(only&&!only.serverSchoolId)?only:(named||freshState(null));
+    target.serverSchoolId=String(entry.schoolId);
+    if(rootState.schools.indexOf(target)<0) rootState.schools.push(target);
+  }
+  state=target;
+  rootState.activeSchoolId=state.id;
+  applyLockedIdentity(state);
+  persist(true);
+  renderSchoolsUI();
+  renderThemeUI();
+  showView(currentView||"scores");
+};
 function renderSchoolsUI(){
   syncRoot();
   var options=rootState.schools.map(function(s){
@@ -5510,6 +5566,9 @@ function renderSchoolsUI(){
   }).join("");
   var header=$("schoolSwitcher"); if(header) header.innerHTML=options;
   var settingsSel=$("settingsSchoolSwitcher"); if(settingsSel) settingsSel.innerHTML=options;
+  var locked=!!lockedSchoolEntry();
+  [header,settingsSel].forEach(function(sel){ if(sel) sel.disabled=locked; });
+  var addBtn=$("addSchoolBtn"); if(addBtn) addBtn.disabled=locked;
   renderClassesUI();
   renderLogoUI();
 }
@@ -5625,6 +5684,7 @@ function otherClassesStay(){
     : "No other class is affected";
 }
 function switchSchool(id){
+  if(lockedSchoolEntry()){ renderSchoolsUI(); return; }
   syncRoot();
   var target=rootState.schools.find(function(s){return s.id===id;});
   if(!target||target.id===state.id){ renderSchoolsUI(); return; }
@@ -5637,6 +5697,7 @@ function switchSchool(id){
   toast("Switched to "+state.settings.school+" — class "+className());
 }
 function addSchool(){
+  if(lockedSchoolEntry()){ toast("Schools are added by FIOS-GRID. Open My account to choose your school."); return; }
   syncRoot();
   var fresh=freshState(null);
   rootState.schools.push(fresh);
@@ -5867,12 +5928,19 @@ function handleLogoFile(file){
 }
 /* ================= Settings view ================= */
 function renderSettings(){
+  applyLockedIdentity(state);
   var s=state.settings;
   renderSchoolsUI();
   renderThemeUI();
   renderClassRows();
   $("setSchool").value=s.school; $("setMotto").value=s.motto;
   $("setAddress").value=s.address||"";
+  var identityLocked=!!lockedSchoolEntry();
+  $("setSchool").readOnly=identityLocked;
+  $("setAddress").readOnly=identityLocked;
+  $("setMotto").readOnly=false;
+  $("schoolNameLockHelp").hidden=!identityLocked;
+  $("schoolLocationLockHelp").hidden=!identityLocked;
   $("setSession").value=s.session; $("setTerm").value=s.term;
   $("setClass").value=className(); $("setCaMax").value=s.caMax; $("setExamMax").value=s.examMax;
   $("setConduct").value=s.showConduct===false?"hide":"show";
@@ -6197,6 +6265,7 @@ function confirmResetSchoolRecords(){
   });
 }
 function confirmDeleteSchool(){
+  if(lockedSchoolEntry()){ toast("This school is set up by FIOS-GRID and cannot be deleted here."); return; }
   syncRoot();
   var name=state.settings.school||"My School";
   var only=rootState.schools.length<=1;
@@ -6234,6 +6303,7 @@ function confirmDeleteSchool(){
   });
 }
 function confirmClearEverything(){
+  if(lockedSchoolEntry()){ toast("This school is set up by FIOS-GRID. Clear records from the options above instead."); return; }
   syncRoot();
   var name=state.settings.school||"My School";
   var schoolCount=rootState.schools.length;
@@ -6271,10 +6341,11 @@ $("deleteClassBtn").addEventListener("click",function(){ confirmDeleteClass(stat
 $("loadSampleBtn").addEventListener("click",function(){
   function load(){
     var snapshot=captureSnapshot();
-    var keep={id:state.id,settings:state.settings,grades:state.grades,bands:state.bands,
+    var keep={id:state.id,serverSchoolId:state.serverSchoolId,settings:state.settings,grades:state.grades,bands:state.bands,
               classes:state.classes,activeClassId:state.activeClassId};
     if(!keep.settings.school||keep.settings.school==="My School") keep.settings=null;
     state=sampleState(keep);
+    applyLockedIdentity(state);
     finishClear("Sample data loaded into "+className()+" — 8 sample students.",snapshot,"scores");
   }
   if(hasWork()&&!cls().sample){
@@ -6329,6 +6400,11 @@ $("downloadAllPdfBtn").addEventListener("click",function(){
 /* ================= Events: settings & schools ================= */
 function bindSetting(id,key,after){
   $(id).addEventListener("input",function(e){
+    if((key==="school"||key==="address")&&lockedSchoolEntry()){
+      applyLockedIdentity(state);
+      e.target.value=state.settings[key]||"";
+      return;
+    }
     state.settings[key]=e.target.value;
     renderHeaderChip();
     if(after) after();
@@ -6670,6 +6746,7 @@ function sanitizeImported(data){
   }
   return ensureClasses({
     id:str(data.id)||uid("school"),
+    serverSchoolId:str(data.serverSchoolId),
     sample:!!data.sample, settings:settings,
     grades:cleanRows(data.grades,defaultGrades(),["grade","min","max","remark"]),
     bands:cleanRows(data.bands,defaultBands(),["min","remark"]),
@@ -6731,6 +6808,7 @@ $("importFile").addEventListener("change",function(e){
           var snapshot=captureSnapshot();
           rootState=root;
           state=rootState.schools.find(function(s){return s.id===rootState.activeSchoolId;})||rootState.schools[0];
+          if(lockedSchoolEntry()) window.__fiosApplyAccountSchool(window.__fiosAccessEntry);
           finishClear("Backup imported: "+plural(rootState.schools.length,"school")+", "+
             plural(rootState.schools.reduce(function(a,sch){return a+sch.classes.length;},0),"class")+
             ".",snapshot,"settings");
@@ -6755,10 +6833,15 @@ window.__fiosStartApp=function(){
   if(!restored){
     rootState={activeSchoolId:state.id,schools:[state]};
   }
-  renderSchoolsUI();
-  renderThemeUI();
-  showView("scores");
-  persist(true);
+  if(window.__fiosAccessEntry&&window.__fiosAccessEntry.account&&
+     window.__fiosAccessEntry.schoolId){
+    window.__fiosApplyAccountSchool(window.__fiosAccessEntry);
+  }else{
+    renderSchoolsUI();
+    renderThemeUI();
+    showView("scores");
+    persist(true);
+  }
   if(restored){
     $("savedChip").textContent="Restored your saved work ✓";
   }
@@ -6829,7 +6912,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=18',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=19',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7012,6 +7095,7 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-money-row b{overflow-wrap:anywhere}
 .acct-money-row span{display:block;color:var(--muted);font-size:.9rem}
 .acct-money-amt{font-weight:900;font-size:1.1rem;white-space:nowrap}
+input[readonly]{opacity:.78;cursor:not-allowed}
 .gate-signin{display:grid;gap:4px;margin-bottom:6px}
 .gate-signin .gate-or{margin:14px 0 10px}
 .gate-signin .gate-primary{margin:0}
@@ -7355,7 +7439,8 @@ function openSchool(sc){
   }
   closeAccount();
   if(window.__fiosAccountUnlock)window.__fiosAccountUnlock({
-    label:sc.name,schoolName:sc.name,expiry:sub.expiry||null,
+    label:sc.name,schoolName:sc.name,schoolTown:sc.town||"",
+    lockedIdentity:true,expiry:sub.expiry||null,
     kind:sub.status==="trial"?"trial":"active",
     hash:"account:"+sc.id,server:true,account:true,schoolId:sc.id,
     isTrial:sub.status==="trial"});
