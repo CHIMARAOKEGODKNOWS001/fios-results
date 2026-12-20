@@ -773,23 +773,23 @@ body.locked #quickSetupOverlay,body.locked #printArea{display:none !important}
 body.locked #accessGate{display:flex;align-items:center;justify-content:center;
   min-height:100vh;min-height:100dvh;padding:22px 16px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   background:linear-gradient(150deg,var(--navy) 0%,#0a2f73 58%,var(--blue) 135%)}
-.gate-card{background:var(--panel);color:var(--ink);border-radius:20px;max-width:430px;width:100%;
-  padding:34px 28px 24px;text-align:center;box-shadow:0 22px 55px rgba(0,0,0,.38);
-  border-top:5px solid var(--gold)}
-.gate-logo{width:92px;height:92px;margin:0 auto 14px;border-radius:20px;background:#fff;
+.gate-card{background:var(--panel);color:var(--ink);border-radius:28px;max-width:430px;width:100%;
+  padding:36px 28px 26px;text-align:center;box-shadow:0 24px 60px rgba(7,29,73,.16),0 2px 8px rgba(7,29,73,.06);
+  border:1px solid var(--line)}
+.gate-logo{width:84px;height:84px;margin:0 auto 16px;border-radius:22px;background:#fff;
   border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:5px}
 .gate-logo img{width:100%;height:100%;object-fit:contain;display:block}
-.gate-card h1{margin:0;font-size:1.65rem;line-height:1.15;color:var(--navy)}
+.gate-card h1{margin:0;font-size:1.75rem;line-height:1.15;letter-spacing:-.02em;color:var(--navy)}
 html[data-theme="dark"] .gate-card h1{color:#fff}
-.gate-card .gate-sub{margin:8px 0 22px;color:var(--muted);font-size:1rem}
+.gate-card .gate-sub{margin:8px 0 24px;color:var(--muted);font-size:1rem}
 .gate-card label{display:block;text-align:left;font-weight:800;font-size:.9rem;margin-bottom:7px}
 #accessCodeInput{width:100%;border:2px solid var(--line);background:var(--panel);border-radius:12px;
   padding:15px 14px;font-size:1.3rem;font-weight:800;letter-spacing:.14em;text-align:center;
   text-transform:uppercase;min-height:62px}
 #accessCodeInput:focus{border-color:var(--blue);outline:3px solid var(--cyan);outline-offset:1px}
 #accessCodeInput:disabled{opacity:.7}
-#accessUnlockBtn{width:100%;margin-top:14px;background:var(--blue);border:1.5px solid var(--blue);
-  color:#fff;border-radius:12px;padding:15px 18px;font-size:1.12rem;font-weight:800;min-height:58px}
+#accessUnlockBtn{width:100%;margin-top:14px;background:var(--panel);border:1.5px solid var(--line);
+  color:var(--ink);border-radius:14px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:56px}
 #accessUnlockBtn:disabled{opacity:.7;cursor:not-allowed}
 .gate-error{display:none;margin:14px 0 0;background:var(--danger-bg);color:var(--danger);
   border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:800}
@@ -801,7 +801,7 @@ html[data-theme="dark"] .gate-card h1{color:#fff}
 .gate-quick{display:grid;gap:12px;margin-bottom:6px}
 .gate-quick[hidden]{display:none}
 .gate-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);
-  color:#fff;border-radius:12px;padding:15px 18px;font-size:1.12rem;font-weight:800;min-height:58px}
+  color:#fff;border-radius:14px;padding:15px 18px;font-size:1.12rem;font-weight:800;min-height:58px;box-shadow:0 10px 24px rgba(7,87,232,.25)}
 .gate-primary:disabled{opacity:.7;cursor:not-allowed}
 .gate-pin-row{display:grid;gap:10px}
 #gatePinInput{width:100%;border:2px solid var(--line);background:var(--panel);color:var(--ink);
@@ -887,7 +887,7 @@ button,input,select,textarea{min-height:48px}
 .access-big{font-size:1.6rem;font-weight:900;color:var(--ink);margin:0 0 4px}
 .access-detail{color:var(--ink) !important;font-weight:700;font-size:1rem !important}
 #accessGate{background:var(--bg) !important}
-.gate-card{border:1px solid var(--line);border-top:5px solid var(--blue);box-shadow:0 10px 34px rgba(16,24,40,.12)}
+.gate-card{border:1px solid var(--line);box-shadow:0 24px 60px rgba(7,29,73,.14),0 2px 8px rgba(7,29,73,.05)}
 .top-chips{align-items:center;gap:6px}
 .school-switcher{max-width:190px;padding:6px 10px;font-size:.94rem;text-overflow:ellipsis}
 .theme-toggle{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700;min-height:44px;white-space:nowrap;width:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;line-height:1}
@@ -919,7 +919,7 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
   <form class="gate-card" id="accessForm" novalidate>
     <div class="gate-logo"><img id="gateLogo" alt="FIOS-GRID logo"></div>
     <h1 id="gateTitle">FIOS Results</h1>
-    <p class="gate-sub" id="gateSub">Enter your access code to continue</p>
+    <p class="gate-sub" id="gateSub">Sign in to continue</p>
     <div class="gate-quick" id="gateQuick" hidden>
       <button class="gate-primary" id="gatePasskeyBtn" type="button" hidden>Unlock with fingerprint</button>
       <div class="gate-pin-row" id="gatePinRow" hidden>
@@ -928,22 +928,18 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
           autocorrect="off" spellcheck="false" maxlength="6" placeholder="••••" aria-describedby="accessError">
         <button class="gate-primary" id="gatePinBtn" type="button">Unlock with PIN</button>
       </div>
-      <p class="gate-note" id="gateQuickNote" style="margin:0">Your access code still works if fingerprint or PIN fails.</p>
-      <div class="gate-or" aria-hidden="true"><span>Or use your access code</span></div>
     </div>
     <label for="accessCodeInput">Access code</label>
     <input id="accessCodeInput" type="text" autocomplete="off" autocapitalize="characters"
       autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-describedby="accessError">
-    <button id="accessUnlockBtn" type="submit">Unlock</button>
+    <button id="accessUnlockBtn" type="submit">Continue</button>
     <p class="gate-error" id="accessError" role="alert" aria-live="polite"></p>
     <p class="gate-wait" id="accessWait" aria-live="polite"></p>
-    <p class="gate-note" id="gateSetupNote" hidden>This app locks every time it opens. After you enter your code, you can add fingerprint or a PIN on this device so unlocking is quicker next time.</p>
-    <p class="gate-invite">New school? Start a <b>free 90-day trial</b>. After the trial: ₦50,000/term flat (up to 300 students) or ₦500/student/term. Pay early and it extends from your trial end — no days lost. Pilot schools: free until 28 Feb 2027. Every trial/subscription includes a <b>14-day grace period</b> after expiry to renew.</p>
     <div class="gate-actions">
-      <button class="gate-secondary" id="gateTrialBtn" type="button">Start free 90-day trial</button>
-      <button class="gate-secondary" id="gatePayBtn" type="button">Pay subscription / Renew</button>
+      <button class="gate-secondary" id="gateTrialBtn" type="button">New school</button>
+      <button class="gate-secondary" id="gatePayBtn" type="button">Pay or renew</button>
     </div>
-    <p class="gate-foot">Protected pilot access — FIOS-GRID</p>
+    <p class="gate-foot">FIOS-GRID</p>
   </form>
 </div>
 
@@ -951,8 +947,8 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
      when this device has no fingerprint or PIN yet. -->
 <div id="quickSetupOverlay" role="dialog" aria-modal="true" aria-labelledby="quickSetupTitle" hidden>
   <div class="quick-setup-card">
-    <h2 id="quickSetupTitle">Unlock quicker next time</h2>
-    <p>FIOS Results now locks every time it opens. Add fingerprint or a PIN on this device so you do not type your access code each time. Your access code still works if fingerprint or PIN fails.</p>
+    <h2 id="quickSetupTitle">Fingerprint or PIN</h2>
+    <p>Use fingerprint or a PIN next time.</p>
     <div class="quick-setup-actions" id="quickSetupActions">
       <button class="btn primary" id="setupPasskeyBtn" type="button">Add fingerprint</button>
       <button class="btn" id="setupPinBtn" type="button">Set PIN</button>
@@ -1153,24 +1149,16 @@ function renderGate(){
   var passBtn=document.getElementById("gatePasskeyBtn");
   var pinRow=document.getElementById("gatePinRow");
   var pinInput=document.getElementById("gatePinInput");
-  var quickNote=document.getElementById("gateQuickNote");
-  var setupNote=document.getElementById("gateSetupNote");
   var hasPasskey=!!passkeyRecord();
   var pin=pinRecord();
   var pinUsable=!!(pin&&!pin.disabled);
   var showQuick=!!(rememberedEntry&&(hasPasskey||pin));
   if(title) title.textContent=rememberedEntry?"Welcome back":"FIOS Results";
-  if(sub) sub.textContent=rememberedEntry?"Unlock to continue":"Enter your access code to continue";
+  if(sub) sub.textContent="Sign in to continue";
   if(quick) quick.hidden=!showQuick;
   if(passBtn) passBtn.hidden=!hasPasskey;
   if(pinRow) pinRow.hidden=!pinUsable;
   if(pinInput) pinInput.value="";
-  if(quickNote){
-    quickNote.textContent=(pin&&pin.disabled)
-      ?"PIN is off for now. Enter your access code to continue."
-      :"Your access code still works if fingerprint or PIN fails.";
-  }
-  if(setupNote) setupNote.hidden=hasQuickCredential();
   refreshLockSettings();
 }
 function focusGate(){
@@ -1178,9 +1166,11 @@ function focusGate(){
   var pinInput=document.getElementById("gatePinInput");
   var passBtn=document.getElementById("gatePasskeyBtn");
   setTimeout(function(){
-    if(pinRow&&!pinRow.hidden&&pinInput) pinInput.focus();
-    else if(passBtn&&!passBtn.hidden&&rememberedEntry) passBtn.focus();
-    else input.focus();
+    var signInBtn=document.getElementById("gateSignInBtn")||
+      document.getElementById("gateContinueBtn");
+    if(passBtn&&!passBtn.hidden&&rememberedEntry) passBtn.focus();
+    else if(signInBtn) signInBtn.focus();
+    else if(pinRow&&!pinRow.hidden&&pinInput) pinInput.focus();
   },60);
 }
 function refreshLockSettings(){
@@ -1587,7 +1577,7 @@ function applyDelay(){
     if(left<=0){
       clearInterval(waitTimer);
       input.disabled=false; button.disabled=false;
-      button.textContent="Unlock";
+      button.textContent="Continue";
       waitBox.textContent="";
       input.focus(); input.select();
     }else{
@@ -1606,7 +1596,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
     var entry=findByHash(hash);
     if(entry&&!isExpired(entry)){
       checking=false;failures=0;input.value="";
-      button.disabled=false; button.textContent="Unlock";
+      button.disabled=false; button.textContent="Continue";
       unlock(entry,true,{viaCode:true,promptSetup:true});
       return null;
     }
@@ -1624,7 +1614,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
       checking=false;
       if(data&&data.valid){
         failures=0;input.value="";
-        button.disabled=false; button.textContent="Unlock";
+        button.disabled=false; button.textContent="Continue";
         unlock({label:data.label||"FIOS Results subscription",
           expiry:data.expiry||null,hash:hash,server:true,
           schoolName:data.schoolName||"",
@@ -1640,19 +1630,19 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
         showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 09161140867.");
         applyDelay();
       }else if(data&&data.error){
-        button.disabled=false; button.textContent="Unlock";
+        button.disabled=false; button.textContent="Continue";
         showError(data.error.message||WRONG_MSG);
       }else{
         failures++;showError(WRONG_MSG);applyDelay();
       }
     }).catch(function(){
       checking=false;
-      button.disabled=false; button.textContent="Unlock";
+      button.disabled=false; button.textContent="Continue";
       showError("Could not check that code online. Check your internet connection and try again. Built-in pilot codes work offline.");
     });
   }).catch(function(){
     checking=false;
-    button.disabled=false; button.textContent="Unlock";
+    button.disabled=false; button.textContent="Continue";
     showError(WRONG_MSG);
   });
 });
@@ -1701,7 +1691,7 @@ document.addEventListener("DOMContentLoaded",function(){
     addPasskey().then(function(){
       setupPassBtn.disabled=false;
       setupPassBtn.textContent="Add fingerprint";
-      quickSetupDone("Fingerprint added. Next time, unlock with your fingerprint. Your access code still works if fingerprint fails.");
+      quickSetupDone("Fingerprint added.");
     }).catch(function(err){
       setupPassBtn.disabled=false;
       setupPassBtn.textContent="Add fingerprint";
@@ -1742,7 +1732,7 @@ document.addEventListener("DOMContentLoaded",function(){
     document.getElementById("setupPinInput").value="";
     document.getElementById("setupPinInput2").value="";
     renderGate();
-    quickSetupDone("PIN saved. Next time, unlock with your PIN. Your access code still works if you forget the PIN.");
+    quickSetupDone("PIN saved.");
   });
   var setupNotNow=document.getElementById("setupNotNowBtn");
   if(setupNotNow) setupNotNow.addEventListener("click",closeQuickSetup);
@@ -1907,8 +1897,8 @@ document.addEventListener("DOMContentLoaded",function(){
 .sub-error{display:none;background:var(--danger-bg);color:var(--danger);border:1.5px solid var(--danger);border-radius:10px;padding:11px 13px;font-weight:700;margin-top:14px;line-height:1.45}
 .sub-error.show{display:block}
 .sub-foot{text-align:center;color:var(--muted);font-size:.85rem;font-weight:700;margin:16px 0 0}
-.gate-actions{display:grid;gap:10px;margin-top:16px}
-.gate-secondary{width:100%;background:var(--panel);border:1.5px solid var(--blue);color:var(--blue);border-radius:12px;padding:14px 18px;font-size:1.05rem;font-weight:800;min-height:56px}
+.gate-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.gate-secondary{width:100%;background:transparent;border:1.5px solid var(--line);color:var(--ink);border-radius:14px;padding:13px 10px;font-size:.98rem;font-weight:800;min-height:52px}
 @media print{#subOverlay{display:none !important}}
 </style>
 <script>
@@ -2335,8 +2325,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
       <h2>Access</h2>
       <p class="access-big" id="accessStatusBig">Locked</p>
       <p class="sub access-detail" id="accessStatusText">Access: locked</p>
-      <p class="access-lock-note">This app locks every time it opens and after a while with no use. Add fingerprint or a PIN on this device to unlock quickly. Fingerprint stays on this device, and your access code still works if fingerprint or PIN fails.</p>
-      <div class="access-lock-row">
+            <div class="access-lock-row">
         <div class="grow"><b>Fingerprint</b><span id="passkeyStatus">Not added yet.</span></div>
         <button class="btn" id="passkeyAddBtn" type="button">Add fingerprint</button>
         <button class="btn danger-ghost" id="passkeyRemoveBtn" type="button" hidden>Remove fingerprint</button>
@@ -2362,8 +2351,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         <button class="btn" id="lockNowBtn" type="button">Lock now</button>
         <button class="btn" id="lockAppBtn" type="button">Forget access code on this device</button>
       </div>
-      <p class="access-lock-note">Lock now keeps your access code remembered on this device, so fingerprint, PIN or the code unlocks again. Forgetting the access code also removes fingerprint and PIN from this device, so the next open needs the code typed again. Either way, your schools, classes and results stay saved on this device, untouched.</p>
-    </div>
+          </div>
 
     <div class="panel danger-zone">
       <h2>Danger zone — clear data</h2>
@@ -6831,8 +6819,8 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 #accountOverlay[hidden]{display:none}
 .acct-wrap{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
 .acct-card{max-width:460px;margin:5vh auto 0;background:var(--panel);color:var(--ink);
-  border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:20px;
-  padding:28px 24px 22px;box-shadow:0 14px 40px rgba(16,24,40,.13)}
+  border:1px solid var(--line);border-radius:28px;
+  padding:32px 26px 24px;box-shadow:0 24px 60px rgba(7,29,73,.14),0 2px 8px rgba(7,29,73,.05)}
 .acct-card h2{margin:0 0 8px;font-size:1.45rem;line-height:1.2}
 .acct-card .acct-sub{color:var(--muted);line-height:1.55;margin:0 0 18px}
 .acct-card label{display:block;font-weight:800;font-size:.92rem;margin:0 0 12px}
@@ -6997,7 +6985,8 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-money-row b{overflow-wrap:anywhere}
 .acct-money-row span{display:block;color:var(--muted);font-size:.9rem}
 .acct-money-amt{font-weight:900;font-size:1.1rem;white-space:nowrap}
-.gate-signin{display:grid;gap:10px;margin-bottom:16px}
+.gate-signin{display:grid;gap:4px;margin-bottom:6px}
+.gate-signin .gate-or{margin:14px 0 10px}
 .gate-signin .gate-primary{margin:0}
 @media print{#accountOverlay{display:none !important}}
 </style>
@@ -7093,16 +7082,14 @@ function renderGateAccount(){
   if(!box){
     box=document.createElement("div");
     box.id="gateAccountBox";box.className="gate-signin";
-    var anchor=form.querySelector(".gate-invite");
+    var anchor=document.getElementById("gateQuick");
     form.insertBefore(box,anchor||null);
   }
   var email=session&&session.user&&session.user.email;
   box.innerHTML=(email
     ?'<button class="gate-primary" id="gateContinueBtn" type="button">Continue as '+esc(email)+"</button>"
-    :'<button class="gate-primary" id="gateSignInBtn" type="button">Sign in with email</button>')+
-    '<p class="gate-note" style="margin:0">Proprietors and the FIOS-GRID owner sign in here. '+
-    "Your access code below still works.</p>"+
-    '<div class="gate-or" aria-hidden="true"><span>Or use your access code</span></div>';
+    :'<button class="gate-primary" id="gateSignInBtn" type="button">Sign in</button>')+
+    '<div class="gate-or" aria-hidden="true"><span>or</span></div>';
   var signIn=document.getElementById("gateSignInBtn");
   if(signIn)signIn.addEventListener("click",function(){showSignIn();});
   var cont=document.getElementById("gateContinueBtn");
@@ -7123,13 +7110,11 @@ function renderGateAccount(){
     });
   }
   var accountBtn=document.getElementById("accountBtn");
-  if(accountBtn)accountBtn.textContent=email?"My account ("+email+")":"Sign in with email";
+  if(accountBtn)accountBtn.textContent=email?"My account ("+email+")":"Sign in";
 }
 
 function showSignIn(message,prefillEmail,afterSignIn){
   openAccount('<div class="acct-card"><h2>Sign in</h2>'+
-    '<p class="acct-sub">Use the email and password for your school. '+
-    "The FIOS-GRID owner signs in here too.</p>"+
     '<form id="acctSignInForm" novalidate>'+
     '<label>Email<input id="acctEmail" type="email" autocomplete="email" value="'+
       esc(prefillEmail||"")+'" placeholder="you@example.com"></label>'+
@@ -7137,8 +7122,7 @@ function showSignIn(message,prefillEmail,afterSignIn){
       'autocomplete="current-password" placeholder="Your password"></label>'+
     '<button class="acct-primary" id="acctSignInBtn" type="submit">Sign in</button>'+
     '<p class="acct-error" id="acctSignInError" role="alert"></p></form>'+
-    '<p class="acct-note">New school? Ask FIOS-GRID for an invite link, '+
-    "or use your access code on the first screen.</p>"+
+
     '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
   if(message)setError("acctSignInError",message);
   document.getElementById("acctBackBtn").addEventListener("click",closeAccount);
