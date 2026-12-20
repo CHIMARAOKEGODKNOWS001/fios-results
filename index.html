@@ -6950,7 +6950,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=21',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=22',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7499,7 +7499,7 @@ function schoolSelectHtml(label,rowsHtml,count){
 function showProprietor(){
   var schools=(me&&me.schools)||[];
   var email=session&&session.user&&session.user.email||"";
-  var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
+  var html='<div class="acct-hero"><div class="acct-hero-row"><div class="acct-hero-copy">'+
     '<p class="eyebrow">FIOS Results</p><h2>Your school</h2>'+
     "<p>"+esc(email)+"</p></div>"+
     '<div class="acct-hero-actions">'+themeToggleHtml()+
@@ -7623,7 +7623,7 @@ function renderOwner(){
   var d=ownerData,t=d.totals;
   var name=(d.owner&&d.owner.name)||"Chimaraoke";
   var tabs=[["overview","Overview"],["schools","Schools"],["people","People"],["money","Money"]];
-  var html='<div class="acct-hero"><div class="acct-hero-row"><div>'+
+  var html='<div class="acct-hero"><div class="acct-hero-row"><div class="acct-hero-copy">'+
     '<p class="eyebrow">FIOS Results owner</p><h2>Welcome, '+esc(name)+"</h2>"+
     "<p>Schools, people and money.</p></div>"+
     '<div class="acct-hero-actions">'+themeToggleHtml()+
@@ -8179,6 +8179,19 @@ html[data-theme="dark"] .sub-tab.active{color:#7db3ff}
 }
 #subOverlay{overflow-y:auto}
 .sub-card{margin:auto 0}
+/* Welcome header: heading and actions never share a cramped row on phones.
+   Long owner names wrap in full; Dark/Light mode and Sign out sit below. */
+.acct-hero-row{flex-wrap:wrap}
+.acct-hero-copy{flex:1 1 240px;min-width:0}
+.acct-hero h2{white-space:normal;overflow-wrap:anywhere}
+.acct-hero-actions{flex:0 1 auto;margin-left:auto}
+@media(max-width:560px){
+ .acct-hero-row{flex-direction:column;flex-wrap:nowrap;gap:14px}
+ .acct-hero-copy{flex:none;width:100%}
+ .acct-hero h2{font-size:1.35rem;line-height:1.25}
+ .acct-hero-actions{width:100%;margin-left:0;justify-content:flex-start;flex-wrap:nowrap}
+ .acct-hero .acct-hero-actions>*{flex:1 1 0;min-width:0;padding-left:10px;padding-right:10px}
+}
 @media print{#accessGate,#subOverlay{display:none !important}}
 </style>
 </body>
