@@ -1720,7 +1720,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
         applyDelay();
       }else if(data&&data.reason==="suspended"){
         failures++;
-        showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 09161140867.");
+        showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 0812 059 0873.");
         applyDelay();
       }else if(data&&data.error){
         button.disabled=false; button.textContent="Continue";
@@ -2100,7 +2100,7 @@ function pollPayment(reference,attempt,existingCode){
         return;
       }
       if(data.status==="flagged"){
-        showError("Your payment needs attention and has not activated access yet. Contact FIOS-GRID on WhatsApp 09161140867 with reference "+reference+".");
+        showError("Your payment needs attention and has not activated access yet. Contact FIOS-GRID on WhatsApp 0812 059 0873 with reference "+reference+".");
         return;
       }
       showResult("<b>Confirming payment…</b><p>Do not pay again.</p>");
@@ -6951,7 +6951,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=24',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=25',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7440,7 +7440,7 @@ function showInvite(token){
   .catch(function(err){
     openAccount('<div class="acct-card"><h2>Invite not valid</h2>'+
       errorHtml(err.message)+
-      '<p class="acct-note">Ask FIOS-GRID on WhatsApp 09161140867 for a new invite link.</p>'+
+      '<p class="acct-note">Ask FIOS-GRID on WhatsApp 0812 059 0873 for a new invite link.</p>'+
       '<button class="acct-ghost" id="acctInviteBack" type="button">Back</button></div>');
     document.getElementById("acctInviteBack").addEventListener("click",closeAccount);
   });
@@ -7515,7 +7515,7 @@ function showProprietor(){
     html+=schoolSelectHtml("Select your school",schools.map(function(sc,i){
       return '<button type="button" class="acct-row acct-school-row" data-open-school="'+i+'">'+
         '<span class="grow"><b>'+esc(sc.name)+"</b><span>"+
-        esc(sc.suspended?"Suspended — contact FIOS-GRID on WhatsApp 09161140867":
+        esc(sc.suspended?"Suspended — contact FIOS-GRID on WhatsApp 0812 059 0873":
           subscriptionLine(sc.subscription))+
         (sc.term?" · "+esc(sc.term):"")+"</span></span>"+
         subscriptionPill(sc.subscription,sc.suspended)+
@@ -7537,7 +7537,7 @@ function openSchool(sc){
   if(sc.suspended){
     openAccount('<div class="acct-card"><h2>'+esc(sc.name)+"</h2>"+
       errorHtml("This school is suspended on FIOS Results. Please contact "+
-        "FIOS-GRID on WhatsApp 09161140867.")+
+        "FIOS-GRID on WhatsApp 0812 059 0873.")+
       '<p class="acct-note">Your saved work stays on this device.</p>'+
       '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
     document.getElementById("acctBackBtn").addEventListener("click",showProprietor);
