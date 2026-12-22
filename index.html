@@ -7078,7 +7078,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=28',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=29',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -8580,5 +8580,85 @@ html[data-theme="dark"] .report-card select:disabled,
 html[data-theme="dark"] .report-card textarea:disabled{color:#33465f;-webkit-text-fill-color:#33465f}
 @media print{#accessGate,#subOverlay{display:none !important}}
 </style>
+<script>
+/* Show/hide password eye (2026-12-22): every password field gets a
+   plain eye button so people can check what they typed. Secret-key
+   fields are left alone. */
+(function(){
+  var EYE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+  var EYE_OFF='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5c1.9 0 3.6.7 5 1.7M21.5 12S18 18.5 12 18.5c-1.9 0-3.6-.7-5-1.7"/><path d="M4 4l16 16"/></svg>';
+  function addStyle(){
+    if(document.getElementById('pw-toggle-style'))return;
+    var s=document.createElement('style');s.id='pw-toggle-style';
+    s.textContent='.pw-field{position:relative;display:block;width:100%}'+
+      '.pw-field>input{width:100%;box-sizing:border-box;padding-right:50px!important}'+
+      '.pw-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-width:40px;min-height:40px;display:grid;place-items:center;background:transparent;border:0;border-radius:999px;color:inherit;cursor:pointer;padding:0;margin:0}'+
+      '.pw-toggle:hover{background:rgba(127,127,127,.14)}'+
+      '.pw-toggle:focus-visible{outline:2px solid currentColor;outline-offset:1px}';
+    document.head.appendChild(s);
+  }
+  function enhance(input){
+    if(!input||input.dataset.pwToggle)return;
+    if(input.id==='secretKey'||input.id==='webhookSecret')return;
+    if(input.hasAttribute('data-no-pw-toggle'))return;
+    var parent=input.parentNode;if(!parent)return;
+    input.dataset.pwToggle='1';
+    var wrap=document.createElement('span');wrap.className='pw-field';
+    try{
+      var cs=window.getComputedStyle(input);
+      wrap.style.marginTop=cs.marginTop;wrap.style.marginBottom=cs.marginBottom;
+      wrap.style.marginLeft=cs.marginLeft;wrap.style.marginRight=cs.marginRight;
+    }catch(e){}
+    parent.insertBefore(wrap,input);wrap.appendChild(input);
+    input.style.marginTop='0';input.style.marginBottom='0';
+    input.style.marginLeft='0';input.style.marginRight='0';
+    var btn=document.createElement('button');
+    btn.type='button';btn.className='pw-toggle';
+    btn.setAttribute('aria-label','Show password');
+    btn.setAttribute('title','Show password');
+    btn.setAttribute('aria-pressed','false');
+    if(input.id)btn.setAttribute('aria-controls',input.id);
+    btn.innerHTML=EYE;
+    btn.addEventListener('mousedown',function(ev){ev.preventDefault();});
+    btn.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      var show=input.type==='password';
+      var start=null,end=null;
+      try{start=input.selectionStart;end=input.selectionEnd;}catch(e){}
+      input.type=show?'text':'password';
+      btn.innerHTML=show?EYE_OFF:EYE;
+      btn.setAttribute('aria-label',show?'Hide password':'Show password');
+      btn.setAttribute('title',show?'Hide password':'Show password');
+      btn.setAttribute('aria-pressed',show?'true':'false');
+      input.focus();
+      try{if(start!=null)input.setSelectionRange(start,end);}catch(e){}
+    });
+    wrap.appendChild(btn);
+  }
+  function scan(root){
+    if(!root||!root.querySelectorAll)return;
+    var list=root.querySelectorAll('input[type="password"]');
+    for(var i=0;i<list.length;i++)enhance(list[i]);
+  }
+  function start(){
+    addStyle();scan(document);
+    if(window.MutationObserver&&document.body){
+      new MutationObserver(function(muts){
+        for(var i=0;i<muts.length;i++){
+          var added=muts[i].addedNodes;
+          for(var j=0;j<added.length;j++){
+            var n=added[j];
+            if(n.nodeType!==1)continue;
+            if(n.tagName==='INPUT'&&n.type==='password')enhance(n);
+            else scan(n);
+          }
+        }
+      }).observe(document.body,{childList:true,subtree:true});
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
 </body>
 </html>
