@@ -974,6 +974,7 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
       </div>
       <button class="gate-primary" id="gateSignInBtn" type="submit">Sign in</button>
       <p class="gate-error" id="gateEmailError" role="alert" aria-live="polite"></p>
+      <button class="gate-link" id="gateForgotBtn" type="button">Forgot your password?</button>
     </form>
     <form class="gate-panel" id="accessForm" novalidate hidden>
       <div class="gate-field">
@@ -7077,7 +7078,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=27',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=28',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7290,6 +7291,9 @@ try{session=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch(e){sess
 var me=null, ownerData=null, ownerTab="overview", ownerQuery="", ownerSchoolFilter="all";
 var inviteToken=null;
 try{inviteToken=new URLSearchParams(location.search).get("resultsInvite");}catch(e){}
+var resetToken=null,resetEmail="";
+try{var __rp=new URLSearchParams(location.search);
+  resetToken=__rp.get("resultsReset");resetEmail=__rp.get("email")||"";}catch(e){}
 
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -7480,6 +7484,10 @@ function renderGateAccount(){
       show.setAttribute("aria-label",reveal?"Hide password":"Show password");
       pw.focus();
     });
+    var forgot=document.getElementById("gateForgotBtn");
+    if(forgot)forgot.addEventListener("click",function(){
+      var em=document.getElementById("gateEmail");
+      showForgot(em?em.value.trim():"");});
     var form=document.getElementById("gatePanelEmail");
     if(form)form.addEventListener("submit",function(e){
       e.preventDefault();
@@ -7528,10 +7536,13 @@ function showSignIn(message,prefillEmail,afterSignIn){
       'autocomplete="current-password" placeholder="Your password"></label>'+
     '<button class="acct-primary" id="acctSignInBtn" type="submit">Sign in</button>'+
     '<p class="acct-error" id="acctSignInError" role="alert"></p></form>'+
+    '<button class="acct-ghost" id="acctForgotBtn" type="button">Forgot your password?</button>'+
 
     '<button class="acct-ghost" id="acctBackBtn" type="button">Back</button></div>');
   if(message)setError("acctSignInError",message);
   document.getElementById("acctBackBtn").addEventListener("click",closeAccount);
+  document.getElementById("acctForgotBtn").addEventListener("click",function(){
+    showForgot(document.getElementById("acctEmail").value.trim());});
   document.getElementById("acctSignInForm").addEventListener("submit",function(e){
     e.preventDefault();
     var btn=document.getElementById("acctSignInBtn");
@@ -7551,6 +7562,83 @@ function showSignIn(message,prefillEmail,afterSignIn){
   });
   var emailInput=document.getElementById("acctEmail");
   if(emailInput&&!prefillEmail)emailInput.focus();
+}
+
+/* ---------- Account recovery (2026-12-22) ---------- */
+function recoveryApi(path,body){
+  return fetch(API+path,{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify(body||{})})
+  .then(function(r){return r.json().catch(function(){return{};})
+    .then(function(data){
+      if(!r.ok)throw new Error((data.error&&data.error.message)||
+        "Something went wrong. Please try again.");
+      return data;});});
+}
+function showForgot(prefillEmail){
+  openAccount('<div class="acct-card"><h2>Forgot your password?</h2>'+
+    '<p class="acct-sub">Enter your account email. We will send a '+
+    'secure link to choose a new password. The link works for 1 hour.</p>'+
+    '<form id="acctForgotForm" novalidate>'+
+    '<label>Email<input id="acctForgotEmail" type="email" '+
+    'autocomplete="email" value="'+esc(prefillEmail||"")+
+    '" placeholder="you@example.com"></label>'+
+    '<button class="acct-primary" id="acctForgotBtn" type="submit">'+
+    'Send reset link</button>'+
+    '<p class="acct-error" id="acctForgotMsg" role="alert"></p></form>'+
+    '<button class="acct-ghost" id="acctForgotBack" type="button">Back</button></div>');
+  document.getElementById("acctForgotBack").addEventListener("click",closeAccount);
+  document.getElementById("acctForgotForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var btn=document.getElementById("acctForgotBtn");
+    var email=document.getElementById("acctForgotEmail").value.trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+      setError("acctForgotMsg","Enter a valid email address.");return;}
+    btn.disabled=true;btn.textContent="Sending\u2026";
+    setError("acctForgotMsg","");
+    recoveryApi("/api/auth/forgot-password",{email:email,app:"results"})
+    .then(function(data){
+      btn.disabled=false;btn.textContent="Send reset link";
+      setError("acctForgotMsg",data.message||
+        "Check your email for the reset link.");})
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Send reset link";
+      setError("acctForgotMsg",err.message);});
+  });
+}
+function showReset(token,email){
+  /* Take the token out of the address bar/history at once. */
+  try{history.replaceState(null,"",location.pathname);}catch(e){}
+  openAccount('<div class="acct-card"><h2>Choose a new password</h2>'+
+    '<p class="acct-sub">For <b>'+esc(email)+'</b> on FIOS Results. '+
+    'Use at least 10 characters. Then sign in again.</p>'+
+    '<form id="acctResetForm" novalidate>'+
+    '<label>New password<input id="acctResetPw" type="password" '+
+    'autocomplete="new-password" placeholder="At least 10 characters"></label>'+
+    '<label>Type it again<input id="acctResetPw2" type="password" '+
+    'autocomplete="new-password" placeholder="Same password"></label>'+
+    '<button class="acct-primary" id="acctResetBtn" type="submit">'+
+    'Save new password</button>'+
+    '<p class="acct-error" id="acctResetError" role="alert"></p></form></div>');
+  document.getElementById("acctResetForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var btn=document.getElementById("acctResetBtn");
+    var pw=document.getElementById("acctResetPw").value;
+    if(pw.length<10){
+      setError("acctResetError","Choose a password of at least 10 characters.");
+      return;}
+    if(pw!==document.getElementById("acctResetPw2").value){
+      setError("acctResetError","The two passwords are not the same.");return;}
+    btn.disabled=true;btn.textContent="Saving\u2026";
+    setError("acctResetError","");
+    recoveryApi("/api/auth/reset-password",
+      {email:email,token:token,password:pw})
+    .then(function(){showSignIn(
+      "Password changed. Sign in with your new password.",email);})
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Save new password";
+      setError("acctResetError",err.message);});
+  });
 }
 
 /* ---------- Invite landing: set your own password ---------- */
@@ -8245,11 +8333,13 @@ function ownerAction(path){
 /* ---------- Start ---------- */
 document.addEventListener("DOMContentLoaded",function(){
   renderGateAccount();
-  if(inviteToken)showInvite(inviteToken);
+  if(resetToken)showReset(resetToken,resetEmail);
+  else if(inviteToken)showInvite(inviteToken);
 });
 if(document.readyState!=="loading"){
   renderGateAccount();
-  if(inviteToken)showInvite(inviteToken);
+  if(resetToken)showReset(resetToken,resetEmail);
+  else if(inviteToken)showInvite(inviteToken);
 }
 })();
 </script>
