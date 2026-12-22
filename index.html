@@ -17,6 +17,7 @@ var FIOS_BRAND_LOGO_W = 256, FIOS_BRAND_LOGO_H = 256;
 <title>FIOS Results — Report Card Calculator</title>
 <meta name="description" content="FIOS Results by FIOS-GRID. School report cards and broadsheets calculated for you.">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://results.fiosgrid.com/">
 <style>
 :root{
@@ -1384,7 +1385,7 @@ function unlockWithPasskey(){
   }}).then(function(cred){
     if(btn){ btn.disabled=false; btn.textContent="Unlock with fingerprint"; }
     if(cred&&b64url(cred.rawId)===rec.credentialId){
-      if(checkRememberedForQuickUnlock()) unlock(rememberedEntry,false,{});
+      if(checkRememberedForQuickUnlock()) unlock(rememberedEntry,false,{quickUnlock:true});
     }else{
       showError("Fingerprint did not unlock. Use your PIN or access code.");
     }
@@ -1406,7 +1407,7 @@ function unlockWithPin(){
   if(!pin){ showError("Enter your PIN, or use your access code."); if(pinInput) pinInput.focus(); return; }
   if(sha256Sync(rec.salt+":"+pin)===rec.hash){
     resetPinAttempts();
-    unlock(rememberedEntry,false,{});
+    unlock(rememberedEntry,false,{quickUnlock:true});
     return;
   }
   rec.attempts=(rec.attempts||0)+1;
@@ -1488,6 +1489,21 @@ function unlock(entry,remember,opts){
     }).catch(function(){});
   }
   if(opts.promptSetup) maybeOfferQuickSetup();
+  /* Quick unlock trusts the remembered entry; account entries are
+     re-read from the server in the background so a suspension or
+     ended subscription reaches this device too. Offline keeps working. */
+  if(opts.quickUnlock&&entry.account&&
+     typeof window.__fiosRecheckAccountEntry==="function"){
+    window.__fiosRecheckAccountEntry(entry);
+  }
+}
+function notifyLock(full){
+  try{ if(typeof window.__fiosAccountOnLock==="function")
+    window.__fiosAccountOnLock(full); }catch(err){}
+  try{ if(typeof window.__fiosAppOnLock==="function")
+    window.__fiosAppOnLock(full); }catch(err){}
+  var subResult=document.getElementById("subResult");
+  if(subResult){ subResult.innerHTML=""; subResult.hidden=true; }
 }
 /* Quick lock: keeps the remembered code and all work in place.
    Fingerprint, PIN or the access code unlocks again. */
@@ -1501,6 +1517,7 @@ window.__fiosQuickLock=function(){
   window.__fiosAccessUnlocked=false;
   stopInactivityWatch();
   closeQuickSetup();
+  notifyLock(false);
   var sub=document.getElementById("subOverlay");
   if(sub) sub.hidden=true;
   document.body.classList.remove("unlocked");
@@ -1529,6 +1546,7 @@ window.__fiosLockApp=function(){
   window.__fiosAccessUnlocked=false;
   stopInactivityWatch();
   closeQuickSetup();
+  notifyLock(true);
   var sub=document.getElementById("subOverlay");
   if(sub) sub.hidden=true;
   document.body.classList.remove("unlocked");
@@ -1690,6 +1708,47 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
   button.disabled=true; button.textContent="Checking…";
   sha256Hex(code).then(function(hash){
     var entry=findByHash(hash);
+    if(entry&&!isExpired(entry)&&entry.label!=="Master"){
+      /* Built-in pilot/experiment codes: ask the server first when
+         online, so an owner suspension or a paid extension is honoured
+         instead of the copy baked into this page. No connection still
+         unlocks offline, as pilot schools expect. */
+      var ctrl=window.AbortController?new AbortController():null;
+      var timer=ctrl?setTimeout(function(){ctrl.abort();},4000):null;
+      return fetch("https://fios-fees-api.rcfunical.workers.dev/api/results/access/verify",{
+        method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({code:code}),
+        signal:ctrl?ctrl.signal:undefined
+      }).then(function(r){return r.json().catch(function(){return{};});})
+      .then(function(data){
+        if(timer)clearTimeout(timer);
+        checking=false;button.disabled=false;button.textContent="Continue";
+        if(data&&data.valid){
+          failures=0;input.value="";
+          unlock({label:data.label||entry.label,
+            expiry:data.expiry||entry.expiry,hash:hash,server:true,
+            schoolName:data.schoolName||"",
+            isTrial:!!data.isTrial,isPilot:!!data.isPilot,
+            kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
+            {viaCode:true,promptSetup:true});
+        }else if(data&&data.reason==="suspended"){
+          failures++;showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 0812 059 0873.");
+          applyDelay();
+        }else if(data&&data.reason==="expired"){
+          failures++;showError(EXPIRED_MSG);applyDelay();
+        }else{
+          failures=0;input.value="";
+          unlock(entry,true,{viaCode:true,promptSetup:true});
+        }
+        return null;
+      }).catch(function(){
+        if(timer)clearTimeout(timer);
+        checking=false;failures=0;input.value="";
+        button.disabled=false;button.textContent="Continue";
+        unlock(entry,true,{viaCode:true,promptSetup:true});
+        return null;
+      });
+    }
     if(entry&&!isExpired(entry)){
       checking=false;failures=0;input.value="";
       button.disabled=false; button.textContent="Continue";
@@ -1950,7 +2009,7 @@ document.addEventListener("DOMContentLoaded",function(){
       </fieldset>
       <label>Number of students<input id="payStudents" type="number" min="1" max="20000" inputmode="numeric" placeholder="e.g. 250"></label>
       <label>Access code <span class="sub-optional">Optional</span>
-        <input id="payExistingCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="FIOS-XXXX-XXXX"></label>
+        <input id="payExistingCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="FIOS-XXXX-XXXX-XXXX"></label>
       <div class="sub-total-row"><span>Total</span><b id="payTotal">₦50,000</b></div>
       <button class="sub-primary" id="payBtn" type="submit">Pay ₦50,000</button>
       <p class="sub-note">Transfer, card or USSD.</p>
@@ -2002,6 +2061,8 @@ var errorBox=document.getElementById("subError");
 var resultBox=document.getElementById("subResult");
 function showError(msg){errorBox.textContent=msg||"";errorBox.classList.toggle("show",!!msg);}
 function showResult(html){resultBox.innerHTML=html;resultBox.hidden=!html;}
+function escHtml(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function fmtDate(iso){if(!iso)return"";var m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];var p=iso.split("-");return parseInt(p[2],10)+" "+m[parseInt(p[1],10)-1]+" "+p[0];}
 function naira(n){return "₦"+Number(n).toLocaleString("en-NG");}
 function switchTab(which){
@@ -2017,7 +2078,8 @@ window.__fiosOpenSubscribe=function(which,prefillCode){
   if(prefillCode)document.getElementById("payExistingCode").value=prefillCode;
   overlay.hidden=false;
 };
-function closeSub(){overlay.hidden=true;}
+function closeSub(){overlay.hidden=true;window.__fiosPaySchoolId=null;
+  showResult("");showError("");}
 document.getElementById("subCloseBtn").addEventListener("click",closeSub);
 overlay.addEventListener("click",function(e){if(e.target===overlay)closeSub();});
 document.getElementById("subTabTrial").addEventListener("click",function(){switchTab("trial");});
@@ -2038,9 +2100,9 @@ function useCode(code){
   document.getElementById("accessForm").dispatchEvent(new Event("submit",{cancelable:true}));
 }
 function codeResult(title,code,expiry,note){
-  showResult("<b>"+title+"</b>"+(code?'<div class="sub-code">'+code+"</div>":"")+
-    (expiry?"<p>Access until <b>"+fmtDate(expiry)+"</b>.</p>":"")+
-    "<p>"+note+"</p>"+
+  showResult("<b>"+escHtml(title)+"</b>"+(code?'<div class="sub-code">'+escHtml(code)+"</div>":"")+
+    (expiry?"<p>Access until <b>"+escHtml(fmtDate(expiry))+"</b>.</p>":"")+
+    "<p>"+escHtml(note)+"</p>"+
     (code?'<button class="sub-primary" id="subUseCode" type="button">Use this code now</button>':""));
   var btn=document.getElementById("subUseCode");
   if(btn)btn.addEventListener("click",function(){useCode(code);});
@@ -2084,7 +2146,7 @@ function loadPaystack(){
 }
 function pollPayment(reference,attempt,existingCode){
   if(attempt>60){
-    showResult("<b>Confirming payment…</b><p>Do not pay again. Reference <b>"+reference+"</b></p>");
+    showResult("<b>Confirming payment…</b><p>Do not pay again. Reference <b>"+escHtml(reference)+"</b></p>");
     return;
   }
   fetch(API+"/api/results/subscription/payments/"+encodeURIComponent(reference))
@@ -2141,7 +2203,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
         callback:function(){pollPayment(intent.reference,0,existingCode);},
         onBankTransferConfirmationPending:function(){pollPayment(intent.reference,0,existingCode);},
         onClose:function(){
-          showResult("<b>Confirming payment…</b><p>Reference <b>"+intent.reference+"</b></p>");
+          showResult("<b>Confirming payment…</b><p>Reference <b>"+escHtml(intent.reference)+"</b></p>");
           pollPayment(intent.reference,0,existingCode);
         }
       });
@@ -2973,6 +3035,20 @@ function clearUndo(hideToast){
   undoSnapshot=null; undoFingerprint=null; undoMessage="";
   if(hideToast){ clearTimeout(toastTimer); $("toast").classList.remove("show"); }
 }
+/* Locking (quick, full, or sign-out) drops what the next person on
+   this device must not pick up: the undo snapshot of every school,
+   open previews/print sheets, prepared files and pending confirms.
+   Saved work itself stays, as before. */
+window.__fiosAppOnLock=function(){
+  clearUndo(true);
+  if(typeof closeConfirm==="function") closeConfirm();
+  if(typeof closeFilePanel==="function") closeFilePanel();
+  if(typeof closePreview==="function") closePreview();
+  ["previewBody","printArea"].forEach(function(id){
+    var el=$(id); if(el) el.innerHTML="";
+  });
+  window.__fiosPaySchoolId=null;
+};
 function renderUndoToast(message){
   var t=$("toast");
   t.innerHTML='<span class="toast-msg">'+esc(message)+'</span>'+
@@ -3910,7 +3986,10 @@ function renderBroadsheet(){
 }
 function csvCell(v){
   v=String(v==null?"":v);
-  return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  /* A name starting with = + - @ would run as a formula when the
+     broadsheet is opened in Excel; mark it as plain text. */
+  if(/^[=+\-@\t\r]/.test(v)) v="'"+v;
+  return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 }
 function downloadCsv(){
   var s=state.settings, lines=[];
@@ -5930,6 +6009,11 @@ function handleLogoFile(file){
     logoError("That picture could not be read on this phone. If it is an iPhone HEIC photo, take a screenshot of the logo and upload the screenshot, or choose a JPG or PNG instead.");
   }
   function saveFromSource(source,srcW,srcH){
+    if((srcW||0)>12000||(srcH||0)>12000||
+       (srcW||0)*(srcH||0)>60000000){
+      logoError("That picture is too large to use as a logo. Please choose a smaller picture.");
+      return;
+    }
     var converted=null;
     try{ converted=convertToLogoData(source,srcW,srcH); }catch(err){ failToRead(); return; }
     if(!converted){
@@ -6644,7 +6728,7 @@ $("addBandBtn").addEventListener("click",function(){
    Rebuild everything from scratch: fresh IDs, plain strings/numbers only,
    so a crafted backup file can never inject markup into the page. */
 function sanitizeLogoFields(raw){
-  function str(v){ return v===null||v===undefined?"":String(v); }
+  function str(v){ return v===null||v===undefined?"":String(v).slice(0,5000); }
   var d=raw||{};
   var rawLogo=str(d.logo);
   var isData=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(rawLogo)&&rawLogo.length<950000;
@@ -6665,7 +6749,7 @@ function sanitizeLogoFields(raw){
   };
 }
 function sanitizeCardData(raw){
-  function str(v){ return v===null||v===undefined?"":String(v); }
+  function str(v){ return v===null||v===undefined?"":String(v).slice(0,5000); }
   function scoreVal(v){ return (v===""||v===null||v===undefined||!isFinite(parseFloat(v)))?"":parseFloat(v); }
   var d=raw||{};
   var conduct=blankConduct();
@@ -6703,7 +6787,7 @@ function sanitizeCardData(raw){
   };
 }
 function sanitizeImported(data){
-  function str(v){ return v===null||v===undefined?"":String(v); }
+  function str(v){ return v===null||v===undefined?"":String(v).slice(0,5000); }
   function scoreVal(v){ return (v===""||v===null||v===undefined||!isFinite(parseFloat(v)))?"":parseFloat(v); }
   var ds=data.settings||{};
   var logoFields=sanitizeLogoFields(ds);
@@ -6812,19 +6896,27 @@ function sanitizeRoot(data){
 /* ================= Backup (all schools, all classes) ================= */
 function downloadBackup(){
   syncRoot();
+  /* A proprietor locked to one school backs up only that school,
+     never every school profile that happens to be on this device. */
+  var schools=lockedSchoolEntry()?[state]:rootState.schools;
   download("fios-results-backup.json",
-    new Blob([JSON.stringify({version:4,activeSchoolId:rootState.activeSchoolId,schools:rootState.schools},null,2)],
+    new Blob([JSON.stringify({version:4,activeSchoolId:state.id,schools:schools},null,2)],
       {type:"application/json"}),"Backup file");
 }
 $("exportBtn").addEventListener("click",function(){
   downloadBackup();
-  var classTotal=rootState.schools.reduce(function(a,sch){return a+sch.classes.length;},0);
-  toast("Backup ready — "+plural(rootState.schools.length,"school")+", "+
+  var exported=lockedSchoolEntry()?[state]:rootState.schools;
+  var classTotal=exported.reduce(function(a,sch){return a+sch.classes.length;},0);
+  toast("Backup ready — "+plural(exported.length,"school")+", "+
         plural(classTotal,"class")+" with logos, colours, students and saved results");
 });
 $("importBtn").addEventListener("click",function(){ $("importFile").click(); });
 $("importFile").addEventListener("change",function(e){
   var file=e.target.files[0]; if(!file) return;
+  if(file.size>25*1024*1024){
+    toast("That backup file is too large to import");
+    e.target.value=""; return;
+  }
   var reader=new FileReader();
   reader.onload=function(){
     try{
@@ -6837,6 +6929,38 @@ $("importFile").addEventListener("change",function(e){
       }
       if(!root) throw new Error("bad file");
       syncRoot();
+      var lockedEntry=lockedSchoolEntry();
+      if(lockedEntry){
+        /* Locked to one school: import replaces only that school.
+           Other profiles on this device are neither shown nor wiped. */
+        var mine=root.schools.find(function(sch){
+          return String(sch.serverSchoolId||"")===String(lockedEntry.schoolId);
+        })||(root.schools.length===1?root.schools[0]:null);
+        if(!mine) throw new Error("not this school");
+        openConfirm({
+          title:"Import this backup?",
+          intro:"Importing replaces your school's records on this device with the backup's contents.",
+          removed:["Your school's classes, students, scores, logo and saved results currently on this device"],
+          stays:["The "+plural(mine.classes.length,"class")+" from the backup file",
+                 "Any other school on this device, untouched"],
+          confirmLabel:"Import backup",
+          offerBackup:true,
+          onConfirm:function(){
+            var snapshot=captureSnapshot();
+            mine.serverSchoolId=String(lockedEntry.schoolId);
+            var idx=rootState.schools.indexOf(state);
+            if(idx>=0) rootState.schools[idx]=mine;
+            else rootState.schools.push(mine);
+            state=mine;
+            rootState.activeSchoolId=state.id;
+            window.__fiosApplyAccountSchool(window.__fiosAccessEntry);
+            finishClear("Backup imported: "+plural(mine.classes.length,"class")+".",
+              snapshot,"settings");
+          }
+        });
+        e.target.value="";
+        return;
+      }
       openConfirm({
         title:"Import this backup?",
         intro:"Importing replaces everything currently on this device with the backup's contents.",
@@ -6850,7 +6974,6 @@ $("importFile").addEventListener("change",function(e){
           var snapshot=captureSnapshot();
           rootState=root;
           state=rootState.schools.find(function(s){return s.id===rootState.activeSchoolId;})||rootState.schools[0];
-          if(lockedSchoolEntry()) window.__fiosApplyAccountSchool(window.__fiosAccessEntry);
           finishClear("Backup imported: "+plural(rootState.schools.length,"school")+", "+
             plural(rootState.schools.reduce(function(a,sch){return a+sch.classes.length;},0),"class")+
             ".",snapshot,"settings");
@@ -6954,7 +7077,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=26',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=27',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7221,12 +7344,55 @@ function api(method,path,body,isRetry){
 }
 function signOut(){
   var done=function(){session=null;me=null;ownerData=null;saveSession();
-    renderGateAccount();closeAccount();};
+    window.__fiosPaySchoolId=null;
+    renderGateAccount();closeAccount();
+    /* Signing out also locks the app and forgets the remembered
+       entry/PIN/fingerprint, so the next person cannot quick-unlock
+       back into this account's school or owner view. */
+    if(window.__fiosLockApp)window.__fiosLockApp();};
   if(!session){done();return;}
   fetch(SUPABASE_URL+"/auth/v1/logout",{method:"POST",
     headers:{"apikey":SUPABASE_ANON_KEY,
       "Authorization":"Bearer "+session.accessToken}}).then(done,done);
 }
+/* Lock hooks from the gate: quick lock closes the account screens and
+   drops dashboard data (session kept for PIN/fingerprint return);
+   full lock also clears the in-memory session, not just storage. */
+window.__fiosAccountOnLock=function(full){
+  me=null;ownerData=null;window.__fiosPaySchoolId=null;
+  closeAccount();
+  if(full){
+    session=null;saveSession();renderGateAccount();
+    var gatePassword=document.getElementById("gatePassword");
+    if(gatePassword)gatePassword.value="";
+  }
+};
+/* After a quick unlock, re-read the account: a school suspended or a
+   subscription ended since the entry was remembered locks again and
+   lands on the account screen (pay / suspended message). Offline or
+   a failed check keeps the school working. */
+window.__fiosRecheckAccountEntry=function(entry){
+  if(!session||!entry||!entry.account)return;
+  api("GET","/api/results/me").then(function(data){
+    if(window.__fiosAccessEntry!==entry||!window.__fiosAccessUnlocked)return;
+    me=data;
+    if(entry.ownerView){
+      if(!(data.owner&&data.owner.isOwner)){
+        if(window.__fiosLockApp)window.__fiosLockApp();
+      }
+      return;
+    }
+    if(!entry.schoolId)return;
+    var sc=(data.schools||[]).find(function(x){
+      return String(x.id)===String(entry.schoolId);});
+    var sub=sc&&sc.subscription;
+    if(!sc||sc.suspended||!sub||
+       ["expired","none","suspended"].indexOf(sub.status)>=0){
+      if(window.__fiosQuickLock)window.__fiosQuickLock();
+      enterAccount().catch(function(){});
+    }
+  }).catch(function(){});
+};
 function openAccount(html){wrap.innerHTML=html;overlay.hidden=false;window.scrollTo(0,0);}
 function closeAccount(){overlay.hidden=true;wrap.innerHTML="";}
 function errorHtml(msg){return '<p class="acct-error show" role="alert">'+esc(msg)+"</p>";}
