@@ -967,7 +967,7 @@ html[data-theme="dark"] .gate-secondary{color:#7db3ff;border-color:#7db3ff}
       <div class="gate-field">
         <label for="gatePassword">Password</label>
         <div class="gate-pass">
-          <input class="gate-input" id="gatePassword" type="password"
+          <input class="gate-input" id="gatePassword" type="password" data-no-pw-toggle
             autocomplete="current-password" placeholder="Your password">
           <button class="gate-show" id="gateShowPass" type="button" aria-label="Show password">Show</button>
         </div>
@@ -7078,7 +7078,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=29',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=30',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -8582,6 +8582,8 @@ html[data-theme="dark"] .report-card textarea:disabled{color:#33465f;-webkit-tex
 </style>
 <script>
 /* Show/hide password eye (2026-12-22): every password field gets a
+   (gatePassword excluded via data-no-pw-toggle: it already has the
+   plain Show/Hide word button, and both together overlapped.)
    plain eye button so people can check what they typed. Secret-key
    fields are left alone. */
 (function(){
