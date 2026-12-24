@@ -1815,7 +1815,7 @@ window.__fiosRememberAccess=function(info){
   if(!info||!info.code) return Promise.resolve(false);
   var normalized=String(info.code).toUpperCase().replace(/[\s-]/g,"");
   return sha256Hex(normalized).then(function(hash){
-    unlock({label:info.label||(info.kind==="trial"?"90-day trial":"FIOS Results subscription"),
+    unlock({label:info.label||(info.kind==="trial"?"14-day trial":"FIOS Results subscription"),
       expiry:info.expiry||null,hash:hash,server:true,
       schoolName:info.schoolName||"",kind:info.kind||"active",
       isTrial:info.kind==="trial",isPilot:!!info.isPilot},true,{viaCode:true});
@@ -1977,7 +1977,8 @@ document.addEventListener("DOMContentLoaded",function(){
 </script>
 
 <!-- FIOS Results trial + subscription (15 Dec 2026, mirrors FIOS Fees):
-     new schools start a free 90-day trial (server-issued access code),
+     new schools start a free 14-day trial (server-issued access code;
+     existing codes keep their issued expiry),
      then subscribe in-app; paying early extends from the trial/paid end
      so no days are lost. Pilot codes keep free access to 28 Feb 2027. -->
 <div id="subOverlay" role="dialog" aria-modal="true" aria-labelledby="subTitle" hidden>
@@ -1995,7 +1996,7 @@ document.addEventListener("DOMContentLoaded",function(){
       <label>Town / city<input id="trialTown" type="text" autocomplete="address-level2" placeholder="e.g. Owerri"></label>
       <label>Email<input id="trialEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
       <button class="sub-primary" id="trialBtn" type="submit">Start free trial</button>
-      <p class="sub-note">One trial per school branch.</p>
+      <p class="sub-note">14 days free. One trial per school branch.</p>
     </form>
 
     <form id="payForm" hidden novalidate>
@@ -7078,7 +7079,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=30',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=32',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7904,7 +7905,7 @@ function renderOwner(){
 function addSchoolHtml(){
   return '<div class="acct-panel" id="addSchoolPanel"><h3>Add a school</h3>'+
     "<p>They own the school. You stay the owner. They get an invite link "+
-    "and set their own password. The school starts on the free 90-day trial.</p>"+
+    "and set their own password. The school starts on the free 14-day trial.</p>"+
     '<label>School name<input id="addSchoolName" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>'+
     '<label>Town / city<input id="addSchoolTown" type="text" placeholder="e.g. Owerri"></label>'+
     '<label>Term<input id="addSchoolTerm" type="text" placeholder="e.g. First Term 2026/2027"></label>'+
@@ -8072,7 +8073,7 @@ function renderOwnerBody(keepFocus,focusFilter){
   }else if(ownerTab==="money"){
     html+=ownerSearchHtml("Search school…");
     html+='<div class="acct-panel"><h3>'+naira(d.totals.subscriptionPaidNgn)+"</h3>"+
-      "<p>Paid to FIOS-GRID, school by school.</p></div>"+
+      "<p>Paid to FIOS-GRID, school by school. Tap a school or a payment to see the details.</p></div>"+
       moneyBySchoolHtml(d,q)+
       '<div class="acct-panel" style="margin-top:14px"><h3>Recent money</h3>'+
       "<p></p></div>"+
@@ -8106,6 +8107,11 @@ function renderOwnerBody(keepFocus,focusFilter){
       var sc=ownerData.schools.find(function(x){
         return x.id===btn.getAttribute("data-school-id");});
       if(sc)showSchoolDetail(sc);});
+  });
+  body.querySelectorAll("[data-payment-index]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var pay=(ownerData.recentMoney||[])[Number(btn.getAttribute("data-payment-index"))];
+      if(pay)showPaymentDetail(pay,null);});
   });
   body.querySelectorAll("[data-user-id]").forEach(function(btn){
     btn.addEventListener("click",function(){
@@ -8152,16 +8158,63 @@ function moneyBySchoolHtml(d,q){
 function recentMoneyHtml(d,limit){
   if(!d.recentMoney.length)
     return '<div class="acct-empty">No subscription payment yet.</div>';
-  return '<div class="acct-money-list">'+d.recentMoney.slice(0,limit||d.recentMoney.length).map(function(pay){
-    return '<div class="acct-money-row"><div><b>'+esc(pay.schoolName||"FIOS Results")+
-      "</b><span>Subscription · "+esc(fmtDate(pay.at))+"</span></div>"+
-      '<div class="acct-money-amt">'+naira(pay.amountNgn)+"</div></div>";
+  return '<div class="acct-money-list">'+d.recentMoney.slice(0,limit||d.recentMoney.length).map(function(pay,i){
+    return '<button type="button" class="acct-money-row acct-row" data-payment-index="'+i+'"><span class="grow"><b>'+esc(pay.schoolName||"FIOS Results")+
+      "</b><span>"+esc(resultsPlanLabel(pay))+" · "+esc(fmtDate(pay.at))+"</span></span>"+
+      '<span class="acct-money-amt">'+naira(pay.amountNgn)+"</span>"+
+      '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
   }).join("")+"</div>";
 }
 function factsHtml(rows){
   return '<dl class="acct-facts">'+rows.filter(function(r){return r[1];})
     .map(function(r){return "<div><dt>"+esc(r[0])+"</dt><dd>"+esc(r[1])+"</dd></div>";})
     .join("")+"</dl>";
+}
+
+function resultsPlanLabel(pay){
+  if(pay.planChoice==="per_student")
+    return "Per student"+(pay.studentCount?" · "+pay.studentCount+" students":"");
+  if(pay.planChoice==="flat")return "Flat subscription";
+  return "Subscription";
+}
+function schoolPaymentsHtml(sc){
+  var pays=sc.subscriptionPayments||[];
+  if(!pays.length)return '<div class="acct-panel"><h3>Subscription payments</h3>'+
+    "<p>No subscription payment yet.</p></div>";
+  return '<div class="acct-panel"><h3>Subscription payments</h3>'+
+    "<p>Tap a payment to see the details.</p></div>"+
+    '<div class="acct-money-list">'+pays.map(function(pay,i){
+      return '<button type="button" class="acct-money-row acct-row" data-school-payment="'+i+'">'+
+        '<span class="grow"><b>'+naira(pay.amountNgn)+"</b><span>"+
+        esc(resultsPlanLabel(pay))+" · "+esc(fmtDate(pay.at))+"</span></span>"+
+        '<span class="acct-pill">Paid</span>'+
+        '<span class="acct-school-chevron" aria-hidden="true">›</span></button>';
+    }).join("")+"</div>";
+}
+function showPaymentDetail(pay,sc){
+  var rows=[
+    ["School",pay.schoolName||(sc&&sc.name)||""],
+    ["Status","Paid"],
+    ["Plan",resultsPlanLabel(pay)],
+    ["Paid on",pay.at?fmtDate(pay.at):""],
+    ["Covers",pay.periodStart&&pay.periodEnd
+      ?fmtDate(pay.periodStart)+" to "+fmtDate(pay.periodEnd):""],
+    ["Paid by",pay.payerEmail||""],
+    ["Reference",pay.reference||""],
+    ["Paystack transaction",pay.paystackTransactionId||""],
+    ["Refunded",pay.refundedNgn?naira(pay.refundedNgn):""],
+  ];
+  openAccount('<div class="acct-card" style="max-width:560px"><h2>Payment details</h2>'+
+    '<p class="acct-sub">Paid to FIOS-GRID: <b>'+naira(pay.amountNgn)+"</b></p>"+
+    factsHtml(rows)+
+    '<div class="acct-actions">'+
+    (sc?'<button class="acct-primary wide" id="paymentBackBtn" type="button">Back to '+
+      esc(sc.name)+"</button>":"")+
+    '<button class="acct-ghost wide" id="paymentCloseBtn" type="button">Back to owner room</button>'+
+    "</div></div>");
+  var back=document.getElementById("paymentBackBtn");
+  if(back)back.addEventListener("click",function(){showSchoolDetail(sc);});
+  document.getElementById("paymentCloseBtn").addEventListener("click",renderOwner);
 }
 function showSchoolDetail(sc){
   var sub=sc.subscription||{};
@@ -8180,6 +8233,7 @@ function showSchoolDetail(sc){
       ["Access until",sub.expiry?fmtDate(sub.expiry):""],
       ["Joined",sc.createdAt?fmtDate(sc.createdAt):""],
     ])+
+    schoolPaymentsHtml(sc)+
     '<div class="acct-actions">'+
     '<button class="acct-primary wide" id="openSchoolBtn" type="button">Open school</button>'+
     (!sc.legacy&&!sc.proprietors&&!sc.suspended
@@ -8194,6 +8248,11 @@ function showSchoolDetail(sc){
     "Their saved records stay on their device. "+
     'Suspending stops sign-in and the access code.</p></div>');
   document.getElementById("detailBackBtn").addEventListener("click",renderOwner);
+  document.querySelectorAll("[data-school-payment]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var pay=(sc.subscriptionPayments||[])[Number(btn.getAttribute("data-school-payment"))];
+      if(pay)showPaymentDetail(pay,sc);});
+  });
   document.getElementById("openSchoolBtn").addEventListener("click",
     function(){openAsOwner(sc.name);});
   document.getElementById("correctIdentityBtn").addEventListener("click",
