@@ -7079,7 +7079,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=32',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=33',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -8637,6 +8637,29 @@ html[data-theme="dark"] .report-card input[type="date"]::-webkit-calendar-picker
 html[data-theme="dark"] .report-card input:disabled,
 html[data-theme="dark"] .report-card select:disabled,
 html[data-theme="dark"] .report-card textarea:disabled{color:#33465f;-webkit-text-fill-color:#33465f}
+/* v33-subject-names-readable: the premium global input rule painted
+   the subject-name field with the pale filled-input background while
+   its letters stayed white for the navy subject band, so English
+   Language / Mathematics looked faint in light mode (his screenshot
+   2026-12-24). The field sits on the navy band in light mode and the
+   black/brown band in dark mode, so in both modes it keeps a deep
+   translucent fill with bright letters, placeholder, caret and
+   autofill. Settings subject rows get explicit ink on filled input. */
+.subject-band .subject-name-input{background:rgba(255,255,255,.14) !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff;caret-color:#ffffff;border:1.5px solid rgba(255,255,255,.35) !important}
+.subject-band .subject-name-input::placeholder{color:#dbeafe;opacity:1}
+.subject-band .subject-name-input::-webkit-input-placeholder{color:#dbeafe;opacity:1}
+.subject-band .subject-name-input:hover{border-color:rgba(255,255,255,.65) !important}
+.subject-band .subject-name-input:focus{background:rgba(255,255,255,.20) !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff;border-color:#ffffff !important;outline:2px solid #ffffff;outline-offset:1px}
+.subject-band .subject-name-input:disabled,.subject-band .subject-name-input[readonly]{color:#ffffff !important;-webkit-text-fill-color:#ffffff;opacity:1}
+.subject-band .subject-name-input:-webkit-autofill,.subject-band .subject-name-input:-webkit-autofill:hover,.subject-band .subject-name-input:-webkit-autofill:focus{-webkit-text-fill-color:#ffffff;caret-color:#ffffff;box-shadow:0 0 0 1000px #14315f inset;transition:background-color 9999s ease-out 0s}
+html[data-theme="dark"] .subject-band .subject-name-input{background:rgba(201,162,39,.16) !important;color:#fff8e7 !important;-webkit-text-fill-color:#fff8e7;caret-color:#e8c96a;border-color:rgba(232,201,106,.55) !important}
+html[data-theme="dark"] .subject-band .subject-name-input::placeholder{color:#e8d9ae;opacity:1}
+html[data-theme="dark"] .subject-band .subject-name-input::-webkit-input-placeholder{color:#e8d9ae;opacity:1}
+html[data-theme="dark"] .subject-band .subject-name-input:focus{background:rgba(201,162,39,.24) !important;color:#fff8e7 !important;-webkit-text-fill-color:#fff8e7;border-color:#e8c96a !important;outline:2px solid #e8c96a;outline-offset:1px}
+html[data-theme="dark"] .subject-band .subject-name-input:disabled,html[data-theme="dark"] .subject-band .subject-name-input[readonly]{color:#fff8e7 !important;-webkit-text-fill-color:#fff8e7;opacity:1}
+html[data-theme="dark"] .subject-band .subject-name-input:-webkit-autofill,html[data-theme="dark"] .subject-band .subject-name-input:-webkit-autofill:hover,html[data-theme="dark"] .subject-band .subject-name-input:-webkit-autofill:focus{-webkit-text-fill-color:#fff8e7;caret-color:#e8c96a;box-shadow:0 0 0 1000px #241d0d inset}
+#subjectRows input[data-subject-name]{color:var(--ink);-webkit-text-fill-color:var(--ink);caret-color:var(--blue)}
+#subjectRows input[data-subject-name]::placeholder{color:var(--muted);opacity:1}
 @media print{#accessGate,#subOverlay{display:none !important}}
 </style>
 <script>
