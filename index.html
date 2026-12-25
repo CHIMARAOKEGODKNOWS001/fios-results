@@ -908,6 +908,7 @@ button,input,select,textarea{min-height:48px}
 .saved-chip.unavailable{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
 .access-pill{border:1.5px solid var(--ok);background:var(--auto);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:.9rem;font-weight:900;white-space:nowrap}
 .access-pill.access-trial{border-color:var(--blue);color:var(--blue)}
+.access-pill.access-test{border-color:var(--blue);color:var(--blue)}
 .access-pill.access-grace{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
 /* Status colours (Chimara): green healthy, amber approaching, red
    <=14 days / grace. Words always remain — never colour alone. */
@@ -1064,7 +1065,8 @@ var GRACE_DAYS=14;
 function addDaysStr(iso,days){ var d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+days);
   var m=d.getMonth()+1,day=d.getDate();
   return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(day<10?"0":"")+day; }
-function graceEndsOn(entry){ return entry&&entry.expiry?addDaysStr(entry.expiry,GRACE_DAYS):null; }
+/* Individual test code stops on its expiry day: no grace. */
+function graceEndsOn(entry){ return entry&&entry.expiry?addDaysStr(entry.expiry,accessKind(entry)==="test"?0:GRACE_DAYS):null; }
 function inGrace(entry){ return !!(entry&&entry.expiry&&todayStr()>entry.expiry&&todayStr()<=graceEndsOn(entry)); }
 function graceDaysLeft(entry){ if(!inGrace(entry)) return null;
   return Math.round((new Date(graceEndsOn(entry)+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000)+1; }
@@ -1088,6 +1090,7 @@ function accessKind(entry){
   if(!entry) return "locked";
   if(entry.kind) return entry.kind;
   var label=String(entry.label||"");
+  if(entry.isTest||/^Individual test/i.test(label)) return "test";
   if(entry.isTrial||/trial/i.test(label)) return "trial";
   if(entry.isPilot||/^Pilot School/i.test(label)) return "pilot";
   if(/^Master$/i.test(label)) return "master";
@@ -1097,6 +1100,7 @@ function accessKind(entry){
 function accessStatusWord(entry){
   if(inGrace(entry)) return "Grace period";
   var kind=accessKind(entry);
+  if(kind==="test") return "Test access";
   if(kind==="trial") return "Trial";
   if(kind==="pilot") return "Pilot — Active";
   if(kind==="master") return "Master access";
@@ -1434,6 +1438,7 @@ function unlock(entry,remember,opts){
       {label:entry.label,expiry:entry.expiry,hash:entry.hash,
        server:!!entry.server,schoolName:entry.schoolName||"",
        kind:accessKind(entry),isTrial:!!entry.isTrial,isPilot:!!entry.isPilot,
+       isTest:accessKind(entry)==="test",
        account:!!entry.account,schoolId:entry.schoolId||null,
        schoolTown:entry.schoolTown||"",lockedIdentity:!!entry.lockedIdentity,
        ownerView:!!entry.ownerView,
@@ -1581,7 +1586,8 @@ try{
     if(!entry&&stored&&stored.server&&stored.hash&&stored.label){
       entry={label:String(stored.label),expiry:stored.expiry||null,
         hash:String(stored.hash),server:true,schoolName:stored.schoolName||"",
-        kind:stored.kind||null,isTrial:!!stored.isTrial,isPilot:!!stored.isPilot};
+        kind:stored.kind||null,isTrial:!!stored.isTrial,isPilot:!!stored.isPilot,
+        isTest:!!stored.isTest};
     }
     if(entry&&!entry.server&&stored.kind==="active"&&stored.expiry){
       entry={label:entry.label,expiry:stored.expiry,hash:entry.hash,server:true,
@@ -1729,8 +1735,8 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
           unlock({label:data.label||entry.label,
             expiry:data.expiry||entry.expiry,hash:hash,server:true,
             schoolName:data.schoolName||"",
-            isTrial:!!data.isTrial,isPilot:!!data.isPilot,
-            kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
+            isTrial:!!data.isTrial,isPilot:!!data.isPilot,isTest:!!data.isTest,
+            kind:data.isTest?"test":data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
             {viaCode:true,promptSetup:true});
         }else if(data&&data.reason==="suspended"){
           failures++;showError("This access code is suspended. Contact FIOS-GRID on WhatsApp 0812 059 0873.");
@@ -1774,8 +1780,8 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
         unlock({label:data.label||"FIOS Results subscription",
           expiry:data.expiry||null,hash:hash,server:true,
           schoolName:data.schoolName||"",
-          isTrial:!!data.isTrial,isPilot:!!data.isPilot,
-          kind:data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
+          isTrial:!!data.isTrial,isPilot:!!data.isPilot,isTest:!!data.isTest,
+          kind:data.isTest?"test":data.isTrial?"trial":(data.isPilot?"pilot":"active")},true,
           {viaCode:true,promptSetup:true});
       }else if(data&&data.reason==="expired"){
         failures++;
@@ -1976,6 +1982,8 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 
+<!-- v35-individual-test-code: owner generates one 14-day test code
+     for one named person; it stops after 14 days, no grace. -->
 <!-- v34-yearly-subscription: per term or yearly (flat ₦120,000/year,
      per student ₦1,200/year), server decides amount and expiry. -->
 <!-- FIOS Results trial + subscription (15 Dec 2026, mirrors FIOS Fees):
@@ -7114,7 +7122,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=34',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=35',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7215,6 +7223,7 @@ html[data-theme="dark"] .acct-link{color:#7db3ff}
 .acct-tab{flex:1 1 0;min-width:0;min-height:46px;border:0;border-radius:10px;background:transparent;
   padding:9px 6px;font-size:.95rem;white-space:nowrap}
 .acct-tab.active{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(7,87,232,.25)}
+@media (max-width:480px){.acct-tab{font-size:.8rem;padding:9px 2px}}
 .acct-overview{background:var(--panel);border:1px solid var(--line);border-radius:18px;
   overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
 .acct-overview-lead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
@@ -7916,10 +7925,10 @@ function overviewHtml(d){
 function renderOwner(){
   var d=ownerData,t=d.totals;
   var name=(d.owner&&d.owner.name)||"Chimaraoke";
-  var tabs=[["overview","Overview"],["schools","Schools"],["people","People"],["money","Money"]];
+  var tabs=[["overview","Overview"],["schools","Schools"],["people","People"],["money","Money"],["test","Test codes"]];
   var html='<div class="acct-hero"><div class="acct-hero-row"><div class="acct-hero-copy">'+
     '<p class="eyebrow">FIOS Results owner</p><h2>Welcome, '+esc(name)+"</h2>"+
-    "<p>Schools, people and money.</p></div>"+
+    "<p>Schools, people, money and test codes.</p></div>"+
     '<div class="acct-hero-actions">'+themeToggleHtml()+
     '<button class="acct-signout" id="acctSignOut" type="button">Sign out</button></div></div></div>'+
     '<nav class="acct-tabs" aria-label="Owner">'+tabs.map(function(x){
@@ -8047,6 +8056,91 @@ function schoolFiltersHtml(counts){
         chip[1]+'<span class="acct-chip-count">'+counts[key]+"</span></button>";
     }).join("")+"</div>";
 }
+/* Individual test code: one code for one named person, 14 days,
+   then it stops. Shown once; only its hash is stored. */
+function testCodesHtml(d){
+  var list=d.testCodes||[];
+  var html='<div class="acct-panel" id="testCodePanel"><h3>Individual test code</h3>'+
+    "<p>Make one code for one person to test FIOS Results. "+
+    "It works for 14 days, then it stops. No school is created.</p>"+
+    '<label>Who is it for?<input id="testCodeName" type="text" autocomplete="name" placeholder="Person full name"></label>'+
+    '<button class="acct-primary" id="testCodeBtn" type="button">Generate 14-day test code</button>'+
+    '<p class="acct-error" id="testCodeError" role="alert"></p></div>';
+  html+='<div class="acct-section-head"><h3>Test codes made</h3><span>'+
+    list.length+" total</span></div>";
+  html+=list.length?'<div class="acct-list">'+list.map(function(tc){
+    var state=tc.suspended?"Stopped"
+      :tc.status==="expired"?"Ended"
+      :tc.daysLeft===0?"Last day today"
+      :tc.daysLeft+" day"+(tc.daysLeft===1?"":"s")+" left";
+    var pill=tc.suspended||tc.status==="expired"
+      ?'<span class="acct-pill bad">'+esc(state)+"</span>"
+      :'<span class="acct-pill">'+esc(state)+"</span>";
+    return '<div class="acct-row"><span class="grow"><b>'+esc(tc.name)+"</b><span>"+
+      "Made "+esc(fmtDate(String(tc.createdAt||"").slice(0,10)))+
+      " · stops after "+esc(fmtDate(tc.expiry))+"</span></span>"+pill+
+      (!tc.suspended&&tc.status!=="expired"
+        ?'<button type="button" class="acct-ghost" data-revoke-test="'+esc(tc.id)+'">Stop now</button>'
+        :"")+"</div>";
+  }).join("")+"</div>"
+    :'<div class="acct-empty">No test code made yet.</div>';
+  return html;
+}
+function showTestCodeReady(result){
+  var message="Hello "+(result.name||"")+", here is your FIOS Results test code: "+
+    result.accessCode+". Open https://results.fiosgrid.com, tap Access code and enter it. "+
+    "It works for 14 days and stops after "+fmtDate(result.expiresOn)+".";
+  openAccount('<div class="acct-card"><h2>Test code ready</h2>'+
+    '<p class="acct-sub">For <b>'+esc(result.name||"")+"</b>. It works for 14 days "+
+    "and stops after <b>"+esc(fmtDate(result.expiresOn))+"</b>. "+
+    "Copy it now — it cannot be seen again.</p>"+
+    '<label>Test code<input id="testCodeBox" type="text" readonly value="'+esc(result.accessCode)+'"></label>'+
+    '<button class="acct-primary" id="copyTestCodeBtn" type="button">Copy test code</button>'+
+    '<a class="acct-ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" '+
+      'target="_blank" rel="noopener" href="https://wa.me/?text='+
+      encodeURIComponent(message)+'">Send on WhatsApp</a>'+
+    '<button class="acct-ghost" id="testCodeDoneBtn" type="button">Done</button></div>');
+  document.getElementById("copyTestCodeBtn").addEventListener("click",function(){
+    var box=document.getElementById("testCodeBox");
+    box.select();
+    var done=function(){document.getElementById("copyTestCodeBtn").textContent="Copied";};
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(result.accessCode).then(done,function(){document.execCommand("copy");done();});
+    else{document.execCommand("copy");done();}
+  });
+  document.getElementById("testCodeDoneBtn").addEventListener("click",function(){
+    ownerTab="test";renderOwner();});
+}
+function bindTestCodes(){
+  var btn=document.getElementById("testCodeBtn");
+  if(btn)btn.addEventListener("click",function(){
+    var name=document.getElementById("testCodeName").value.trim();
+    if(!name){setError("testCodeError","Enter who this test code is for.");return;}
+    btn.disabled=true;btn.textContent="Generating…";setError("testCodeError","");
+    api("POST","/api/results/owner/test-codes",{name:name})
+    .then(function(result){
+      return api("GET","/api/results/owner/dashboard").then(function(data){
+        ownerData=data;showTestCodeReady(result);});
+    })
+    .catch(function(err){
+      btn.disabled=false;btn.textContent="Generate 14-day test code";
+      setError("testCodeError",err.message);});
+  });
+  document.querySelectorAll("[data-revoke-test]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var tc=(ownerData.testCodes||[]).find(function(x){
+        return x.id===b.getAttribute("data-revoke-test");});
+      if(!tc)return;
+      confirmAction("Stop this test code?",
+        "The test code for "+tc.name+" will stop at once and will not open FIOS Results again.",
+        "Stop code",function(){
+          return api("POST","/api/results/owner/test-codes/"+tc.id+"/revoke",{})
+          .then(function(){return api("GET","/api/results/owner/dashboard");})
+          .then(function(data){ownerData=data;ownerTab="test";renderOwner();});
+        },function(){ownerTab="test";renderOwner();});
+    });
+  });
+}
 function renderOwnerBody(keepFocus,focusFilter){
   var body=document.getElementById("ownerBody");
   if(!body||!ownerData)return;
@@ -8105,6 +8199,8 @@ function renderOwnerBody(keepFocus,focusFilter){
           return "<p><b>"+esc(inv.email)+"</b> · "+esc(inv.schoolName)+
             " · ends "+esc(fmtDate(inv.expiresAt))+"</p>";}).join("")+"</div>";
     }
+  }else if(ownerTab==="test"){
+    html+=testCodesHtml(d);
   }else if(ownerTab==="money"){
     html+=ownerSearchHtml("Search school…");
     html+='<div class="acct-panel"><h3>'+naira(d.totals.subscriptionPaidNgn)+"</h3>"+
@@ -8123,6 +8219,7 @@ function renderOwnerBody(keepFocus,focusFilter){
   if(openApp)openApp.addEventListener("click",function(){openAsOwner("");});
   bindOwnerSearch();
   bindAddSchool();
+  bindTestCodes();
   body.querySelectorAll("[data-school-filter]").forEach(function(btn){
     btn.addEventListener("click",function(){
       ownerSchoolFilter=btn.getAttribute("data-school-filter");
