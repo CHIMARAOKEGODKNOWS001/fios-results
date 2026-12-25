@@ -1976,6 +1976,8 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 
+<!-- v34-yearly-subscription: per term or yearly (flat ₦120,000/year,
+     per student ₦1,200/year), server decides amount and expiry. -->
 <!-- FIOS Results trial + subscription (15 Dec 2026, mirrors FIOS Fees):
      new schools start a free 14-day trial (server-issued access code;
      existing codes keep their issued expiry),
@@ -2003,11 +2005,20 @@ document.addEventListener("DOMContentLoaded",function(){
       <label>School name<input id="paySchool" type="text" autocomplete="organization" placeholder="e.g. Sunrise Academy"></label>
       <label>Email<input id="payEmail" type="email" autocomplete="email" placeholder="school@example.com"></label>
       <fieldset class="sub-plans">
-        <legend>Price per term</legend>
+        <legend>How long</legend>
+        <div class="sub-duration" role="radiogroup" aria-label="How long">
+          <label class="sub-duration-option"><input type="radio" name="payDuration" value="termly" checked>
+            <span>Per term</span></label>
+          <label class="sub-duration-option"><input type="radio" name="payDuration" value="yearly">
+            <span>Yearly · save</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="sub-plans">
+        <legend id="payPriceLegend">Price per term</legend>
         <label class="sub-plan"><input type="radio" name="payPlan" value="flat" checked>
-          <span><b>₦50,000</b><small>Flat · Up to 300 students</small></span></label>
+          <span><b id="payFlatPrice">₦50,000</b><small id="payFlatNote">Flat · Up to 300 students · per term</small></span></label>
         <label class="sub-plan"><input type="radio" name="payPlan" value="per_student">
-          <span><b>₦500</b><small>Per student</small></span></label>
+          <span><b id="payStudentPrice">₦500</b><small id="payStudentNote">Per student · per term</small></span></label>
       </fieldset>
       <label>Number of students<input id="payStudents" type="number" min="1" max="20000" inputmode="numeric" placeholder="e.g. 250"></label>
       <label>Access code <span class="sub-optional">Optional</span>
@@ -2040,6 +2051,11 @@ document.addEventListener("DOMContentLoaded",function(){
 .sub-plan input{width:22px;height:22px;margin-top:2px;flex:none}
 .sub-plan small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
 .sub-optional{color:var(--muted);font-weight:600}
+.sub-duration{display:flex;gap:8px}
+.sub-duration-option{flex:1;display:flex !important;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);border-radius:999px;padding:12px 10px;cursor:pointer;margin:0 !important;color:var(--ink);background:var(--panel)}
+.sub-duration-option input{width:20px;height:20px;flex:none;margin:0}
+.sub-duration-option:has(input:checked){background:var(--blue);border-color:var(--blue);color:#fff}
+html[data-theme="dark"] .sub-duration-option:has(input:checked){color:#000000}
 .sub-total{font-size:1.15rem;font-weight:900;margin:4px 0 12px}
 .sub-primary{width:100%;background:var(--blue);border:1.5px solid var(--blue);color:#fff;border-radius:12px;padding:15px 18px;font-size:1.08rem;font-weight:800;min-height:58px}
 .sub-primary:disabled{opacity:.7}
@@ -2127,13 +2143,31 @@ function payPlan(){
   var checked=document.querySelector('input[name="payPlan"]:checked');
   return checked?checked.value:"flat";
 }
+function payDuration(){
+  var checked=document.querySelector('input[name="payDuration"]:checked');
+  return checked?checked.value:"termly";
+}
 function updateTotal(){
+  var yearly=payDuration()==="yearly";
+  document.getElementById("payPriceLegend").textContent=
+    yearly?"Price per year":"Price per term";
+  document.getElementById("payFlatPrice").textContent=yearly?"₦120,000":"₦50,000";
+  document.getElementById("payFlatNote").textContent=yearly
+    ?"Flat · Up to 300 students · per year · saves ₦30,000"
+    :"Flat · Up to 300 students · per term";
+  document.getElementById("payStudentPrice").textContent=yearly?"₦1,200":"₦500";
+  document.getElementById("payStudentNote").textContent=yearly
+    ?"Per student · per year · saves ₦300 per student"
+    :"Per student · per term";
   var students=parseInt(document.getElementById("payStudents").value,10);
-  var total=payPlan()==="per_student"?(students>0?students*500:null):50000;
+  var total=payPlan()==="per_student"
+    ?(students>0?students*(yearly?1200:500):null)
+    :(yearly?120000:50000);
   document.getElementById("payTotal").textContent=total?naira(total):"—";
   document.getElementById("payBtn").textContent=total?"Pay "+naira(total):"Pay";
 }
 document.querySelectorAll('input[name="payPlan"]').forEach(function(r){r.addEventListener("change",updateTotal);});
+document.querySelectorAll('input[name="payDuration"]').forEach(function(r){r.addEventListener("change",updateTotal);});
 document.getElementById("payStudents").addEventListener("input",updateTotal);
 updateTotal();
 function loadPaystack(){
@@ -2185,6 +2219,7 @@ document.getElementById("payForm").addEventListener("submit",function(e){
     schoolName:document.getElementById("paySchool").value.trim(),
     email:document.getElementById("payEmail").value.trim(),
     planChoice:payPlan(),
+    billingPeriod:payDuration(),
     studentCount:students>0?students:null,
     existingCode:existingCode||null,
     resultsSchoolId:window.__fiosPaySchoolId||null
@@ -7079,7 +7114,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=33',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=34',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -8172,9 +8207,10 @@ function factsHtml(rows){
 }
 
 function resultsPlanLabel(pay){
+  var when=pay.billingPeriod==="yearly"?"Yearly":"Per term";
   if(pay.planChoice==="per_student")
-    return "Per student"+(pay.studentCount?" · "+pay.studentCount+" students":"");
-  if(pay.planChoice==="flat")return "Flat subscription";
+    return "Per student · "+when+(pay.studentCount?" · "+pay.studentCount+" students":"");
+  if(pay.planChoice==="flat")return "Flat · "+when;
   return "Subscription";
 }
 function schoolPaymentsHtml(sc){

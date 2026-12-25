@@ -2,7 +2,7 @@
    Downloads, print, PDF/Word generation and saved data are untouched:
    non-GET and blob/download requests are never intercepted, and no
    page carrying an invite token is ever stored. */
-var CACHE = 'fios-results-shell-v33-subject-names-readable';
+var CACHE = 'fios-results-shell-v34-yearly-subscription';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
