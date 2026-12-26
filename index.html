@@ -1722,7 +1722,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
          unlocks offline, as pilot schools expect. */
       var ctrl=window.AbortController?new AbortController():null;
       var timer=ctrl?setTimeout(function(){ctrl.abort();},4000):null;
-      return fetch("https://fios-fees-api.rcfunical.workers.dev/api/results/access/verify",{
+      return fetch("https://api-results.fiosgrid.com/api/results/access/verify",{
         method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify({code:code}),
         signal:ctrl?ctrl.signal:undefined
@@ -1768,7 +1768,7 @@ document.getElementById("accessForm").addEventListener("submit",function(e){
       entry=null;
     }
     /* Not a built-in code: check server-issued trial/paid codes online. */
-    return fetch("https://fios-fees-api.rcfunical.workers.dev/api/results/access/verify",{
+    return fetch("https://api-results.fiosgrid.com/api/results/access/verify",{
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({code:code})
     }).then(function(r){return r.json().catch(function(){return{};});})
@@ -1982,7 +1982,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 
-<!-- v35-individual-test-code: owner generates one 14-day test code
+<!-- v36-own-backend: Results frontend points at api-results.fiosgrid.com (separation step 2). v35-individual-test-code: owner generates one 14-day test code
      for one named person; it stops after 14 days, no grace. -->
 <!-- v34-yearly-subscription: per term or yearly (flat ₦120,000/year,
      per student ₦1,200/year), server decides amount and expiry. -->
@@ -2081,7 +2081,7 @@ html[data-theme="dark"] .sub-duration-option:has(input:checked){color:#000000}
 <script>
 (function(){
 "use strict";
-var API="https://fios-fees-api.rcfunical.workers.dev";
+var API="https://api-results.fiosgrid.com";
 var overlay=document.getElementById("subOverlay");
 var errorBox=document.getElementById("subError");
 var resultBox=document.getElementById("subResult");
@@ -7122,7 +7122,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     if(hadController&&!reloaded){reloaded=true;location.reload();}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js?v=35',{updateViaCache:'none'})
+    navigator.serviceWorker.register('sw.js?v=36',{updateViaCache:'none'})
       .then(function(reg){return reg.update();}).catch(function(){});
   });
 }
@@ -7325,7 +7325,7 @@ input[readonly]{opacity:.78;cursor:not-allowed}
 <script>
 (function(){
 "use strict";
-var API="https://fios-fees-api.rcfunical.workers.dev";
+var API="https://api-results.fiosgrid.com";
 var SUPABASE_URL="https://katuezxglczgedmvfetk.supabase.co";
 var SUPABASE_ANON_KEY="sb_publishable_fxRaBUBmRz3Jh_zL-aDSUA__-tm5wnp";
 var SESSION_KEY="fios-results-session-v1";
